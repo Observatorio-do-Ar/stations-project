@@ -176,3 +176,178 @@ static void on_ip_event(
         break;
     }
 }
+
+static void wifi_start(
+    void *esp_netif, 
+    esp_event_base_t base,
+    int32_t event_id, 
+    void *data
+)
+{
+    uint8_t mac_addr[6] = {0};
+    esp_err_t esp_ret;
+
+    // Extrair driver wifi a partir da interface de rede
+    wifi_netif_driver_t driver = esp_netif_get_io_driver(esp_netif);
+    if (driver == NULL) {
+        ESP_LOGE(TAG, "Falha ao extrair o driver WiFi");
+        return;
+    }
+
+    // Extrair endereço mac do driver wifi estação
+    if ((esp_ret = esp_wifi_get_if_mac(driver, mac_addr)) != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao extrair endereço MAC ");
+        return;
+    }
+
+    ESP_LOGI(
+        TAG, 
+        "WiFi MAC address: %02x:%02x:%02x:%02x:%02x:%02x",
+        mac_addr[0], 
+        mac_addr[1], 
+        mac_addr[2], 
+        mac_addr[3], 
+        mac_addr[4], 
+        mac_addr[5]
+    );
+
+    // Registar funções callback de alocação e desalocação de buffers no driver de WiFi
+    esp_ret = esp_wifi_internal_reg_netstack_buf_cb(
+        esp_netif_netstack_buf_ref, 
+        esp_netif_netstack_buf_free
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Error (%d): Falha no registro de callback do driver", esp_ret);
+        return;
+    }
+
+    // Definir endereço MAC na interface de rede WiFi
+    esp_ret = esp_netif_set_mac(esp_netif, mac_addr);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao definir MAC da interface de rede");
+        return;
+    }
+
+    // Iniciar interface de rede WiFi
+    esp_netif_action_start(esp_netif, base, event_id, data);
+
+    // Conectando ao ponto de acesso
+    ESP_LOGI(TAG, "Conectando ao ponto de acesso %s...", CONFIG_WIFI_STA_SSID);
+    esp_ret = esp_wifi_connect();
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha em conectar ao ponto de acesso");
+    }
+}
+
+/***********************************************
+* Definição de funções publicas (wifi_station.h)
+*/
+ // Inicializar interface de rede e driver WiFi em modo estação
+esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
+{
+    esp_err_t esp_ret;
+    ESP_LOGI(TAG, "Iniciando WiFi em modo estação...");
+
+    if (event_group != NULL) {
+        s_wifi_event_group = event_group;
+    }
+    if (s_wifi_event_group == NULL) {
+        ESP_LOGE(TAG, "Operador do grupo de evento igual a nulo");
+        return ESP_FAIL;
+    }
+
+    // Criar configuração padrão de interface de WiFi
+    esp_netif_config_t netif_cfg = ESP_NETIF_DEFAULT_WIFI_STA();
+
+    // Criar interface de rede WiFi com a configuração padrão criada
+    s_wifi_netif = esp_netif_new(&netif_cfg);
+    if (s_wifi_netif == NULL) {
+        ESP_LOGE(TAG, "Falha ao criar interface de rede WiFi");
+        return ESP_FAIL;
+    }
+
+    // Criar driver WiFi
+    s_wifi_driver = esp_wifi_create_if_driver(WIFI_IF_STA);
+    if (s_wifi_driver == NULL) {
+        ESP_LOGE(TAG, "Falha ao criar driver WiFi");
+        return ESP_FAIL;
+    }
+
+    // Atrelar interface de rede WiFi ao driver WiFi 
+    esp_ret = esp_netif_attach(s_wifi_netif, s_wifi_driver);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao atrelar interface de rede WiFi ao driver WiFi");
+        return ESP_FAIL;
+    }
+
+    /***********************************************
+    * Registro de funções operadores dos eventos WiFi e IP
+    */
+    // Registrar evento Wifi: station start
+    esp_ret = esp_event_handler_register(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_START,
+        &on_wifi_event, 
+        NULL
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao registrar função operadora do evento WIFI_EVENT_STA_START");
+        return ESP_FAIL;
+    }
+
+    // Registrar evento Wifi: station stop
+    esp_ret = esp_event_handler_register(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_STOP,
+        &on_wifi_event, 
+        NULL
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao registrar função operadora do evento WIFI_EVENT_STA_STOP");
+        return ESP_FAIL;
+    }
+
+    // Registrar evento Wifi: station connected
+    esp_ret = esp_event_handler_register(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_CONNECTED,
+        &on_wifi_event, 
+        NULL
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao registrar função operadora do evento WIFI_EVENT_STA_CONNECTED");
+        return ESP_FAIL;
+    }
+
+    // Registrar evento Wifi: station disconnected
+    esp_ret = esp_event_handler_register(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_DISCONNECTED,
+        &on_wifi_event, 
+        NULL
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao registrar função operadora do evento WIFI_EVENT_STA_DISCONNECTED");
+        return ESP_FAIL;
+    }
+
+    // Registrar evento IP: station got IPv4 address
+    esp_ret = esp_event_handler_register(
+        IP_EVENT, 
+        IP_EVENT_STA_GOT_IP,
+        &on_ip_event, 
+        NULL
+    );
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao registrar função operadora do evento IP_EVENT_STA_GOT_IP");
+        return ESP_FAIL;
+    }
+
+    // Registrar operador de desligamento
+    esp_ret = esp_register_shutdown_handler((shutdown_handler_t)esp_wifi_stop);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha de registrar operador de desligamento");
+        return ESP_FAIL;
+    }
+
+}
