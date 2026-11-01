@@ -5,6 +5,7 @@
 #include "esp_log_level.h"
 #include "esp_netif.h"
 #include "esp_netif_types.h"
+#include "esp_system.h"
 #include "esp_wifi.h"
 #include "esp_wifi_netif.h"
 #include "esp_wifi_types_generic.h"
@@ -266,14 +267,14 @@ esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
         return ESP_FAIL;
     }
 
-    // Criar driver WiFi
+    // Criar adaptador entre driver WiFi e a interface de rede WiFi esp_netif_t
     s_wifi_driver = esp_wifi_create_if_driver(WIFI_IF_STA);
     if (s_wifi_driver == NULL) {
         ESP_LOGE(TAG, "Falha ao criar driver WiFi");
         return ESP_FAIL;
     }
 
-    // Atrelar interface de rede WiFi ao driver WiFi 
+    // Atrelar interface de rede WiFi ao adaptador de driver WiFi 
     esp_ret = esp_netif_attach(s_wifi_netif, s_wifi_driver);
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Falha ao atrelar interface de rede WiFi ao driver WiFi");
@@ -281,7 +282,8 @@ esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
     }
 
     /***********************************************
-    * Registro de funções operadores dos eventos WiFi e IP
+    * Registro de funções operadores dos eventos WiFi e IP que
+    * vão ser enviados pelo driver WiFi
     */
     // Registrar evento Wifi: station start
     esp_ret = esp_event_handler_register(
@@ -350,4 +352,250 @@ esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
         return ESP_FAIL;
     }
 
+    // Criar configuração padrão de driver WiFi
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+
+    /***********************************************
+    * Inicializa driver WiFi (PHY e MAC).
+    * Aloca e carrega os recursos na memória
+    */
+    esp_ret = esp_wifi_init(&cfg);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao iniciar driver WiFi");
+        return ESP_FAIL;
+    }
+
+    // Define o modo do WiFi para estação
+    esp_ret = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao definir o modo de wifi como estação");
+        return ESP_FAIL;
+    }
+
+    // Define o modo mínimo de autenticação
+    #if CONFIG_WIFI_STA_AUTH_OPEN
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_OPEN;
+    #elif CONFIG_WIFI_STA_AUTH_WEP
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WEP;
+    #elif CONFIG_WIFI_STA_AUTH_WPA_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WPA_PSK;
+    #elif CONFIG_WIFI_STA_AUTH_WPA2_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WPA2_PSK;
+    #elif CONFIG_WIFI_STA_AUTH_WPA_WPA2_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WPA_WPA2_PSK;
+    #elif CONFIG_WIFI_STA_AUTH_WPA3_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WPA3_PSK;
+    #elif CONFIG_WIFI_STA_AUTH_WPA2_WPA3_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WPA2_WPA3_PSK;
+    #elif CONFIG_WIFI_STA_AUTH_WAPI_PSK
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_WAPI_PSK;
+    #else
+        const wifi_auth_mode_t auth_mode = WIFI_AUTH_OPEN;
+    #endif
+
+    // Configure WPA3 SAE mode
+    #if CONFIG_WIFI_STA_WPA3_SAE_PWE_HUNT_AND_PECK
+        const wifi_sae_pwe_method_t sae_pwe_method = WPA3_SAE_PWE_HUNT_AND_PECK;
+    #elif CONFIG_WIFI_STA_WPA3_SAE_PWE_H2E
+        const wifi_sae_pwe_method_t sae_pwe_method = WPA3_SAE_PWE_HASH_TO_ELEMENT;
+    #elif CONFIG_WIFI_STA_WPA3_SAE_PWE_BOTH
+        const wifi_sae_pwe_method_t sae_pwe_method = WPA3_SAE_PWE_BOTH;
+    #else
+        const wifi_sae_pwe_method_t sae_pwe_method = WPA3_SAE_PWE_UNSPECIFIED;
+    #endif
+
+    /***********************************************
+    * Definir configuração de conexão WiFi
+    * Essas configuração pode ser salva na partição NVS
+    */
+    wifi_config_t wifi_config = {
+        .sta = {
+            .ssid = CONFIG_WIFI_STA_SSID,
+            .password = CONFIG_WIFI_STA_PASSWORD,
+            .threshold.authmode = auth_mode,
+            .sae_pwe_h2e = sae_pwe_method,
+            .sae_h2e_identifier = CONFIG_WIFI_STA_WPA3_PASSWORD_ID,
+        },
+    };
+
+    // Configurar conexão WiFi
+    esp_ret = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha na configuração de WiFi");
+        return ESP_FAIL;
+    }
+
+    // Iniciar driver WiFi
+    esp_ret = esp_wifi_start();
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao iniciar driver WiFi");
+    }
+
+    return ESP_OK;
+}
+
+
+esp_err_t wifi_station_stop(void)
+{
+    esp_err_t esp_ret;
+    ESP_LOGI(TAG, "Parando WiFi...");
+
+    /***********************************************
+    * Desregistrar funções operadores dos eventos WiFi e IP que
+    * vão ser enviados pelo driver WiFi
+    */
+
+    // Desregistrar operador de evento Wifi: station start
+    esp_ret = esp_event_handler_unregister(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_START, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento WIFI_EVENT_STA_START");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento Wifi: station stop
+    esp_ret = esp_event_handler_unregister(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_STOP, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento WIFI_EVENT_STA_STOP");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento Wifi: station connected
+    esp_ret = esp_event_handler_unregister(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_CONNECTED, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento WIFI_EVENT_STA_CONNECTED");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento Wifi: station disconnected
+    esp_ret = esp_event_handler_unregister(
+        WIFI_EVENT, 
+        WIFI_EVENT_STA_DISCONNECTED, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento WIFI_EVENT_STA_DISCONNECTED");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento IP: station got IP
+    esp_ret = esp_event_handler_unregister(
+        IP_EVENT, 
+        IP_EVENT_STA_GOT_IP, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento IP_EVENT_STA_GOT_IP");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento IP: station lost IP
+    esp_ret = esp_event_handler_unregister(
+        IP_EVENT, 
+        IP_EVENT_STA_LOST_IP, 
+        &on_wifi_event
+    );
+    if (esp_ret != ESP_OK){
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de evento IP_EVENT_STA_LOST_IP");
+        return ESP_FAIL;
+    }
+
+    // Desregistrar operador de evento de desligamento
+    esp_ret = esp_unregister_shutdown_handler(
+        (shutdown_handler_t)esp_wifi_stop
+    );
+    if (esp_ret == ESP_ERR_INVALID_STATE) {
+        ESP_LOGI(TAG, "Operador de desligamento já foi desregistrado");
+    } else if (esp_ret == ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao desregistrar operador de desligamento");
+        return ESP_FAIL;
+    }
+
+    // Disconnectar do ponto de acesso (AP)
+    esp_ret = esp_wifi_disconnect();
+    if ( (esp_ret == ESP_ERR_WIFI_NOT_INIT) || (esp_ret == ESP_ERR_WIFI_NOT_STARTED) ) {
+        ESP_LOGI(TAG, "WiFi já foi desconectado");
+    } else if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Erro (%d): Falha ao desconectar do ponto de acesso", esp_ret);
+        return ESP_FAIL;
+    }
+
+    // Encerrar modo estação e desalocar bloco de controle da estação
+    esp_ret = esp_wifi_stop();
+    if (esp_ret == ESP_ERR_WIFI_NOT_INIT) {
+        ESP_LOGI(TAG, "Driver WiFi já foi parado");
+    } else if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Erro (%d): Falha ao encerrar modo de estação wifi", esp_ret);
+        return ESP_FAIL;
+    }
+
+    /***********************************************
+    * Desinicializar driver WiFi (PHY e MAC).
+    * Desalocar os recursos alocados na memória pelo esp_wifi_init()
+    * para a inicialização do driver WiFi
+    */
+    esp_ret = esp_wifi_deinit();
+    if (esp_ret == ESP_ERR_WIFI_NOT_INIT) {
+        ESP_LOGI(TAG, "Driver WiFi já foi desinicializado");
+    } else if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Erro (%d): Falha ao desalocar recursos do driver wifi", esp_ret);
+        return ESP_FAIL;
+    }
+
+    /***********************************************
+    * Desalocar da memória o adaptador entre o driver WiFi (PHY e MAC) e
+    * e a interface de rede esp_netif_t.
+    */
+    if (s_wifi_driver != NULL){
+        esp_wifi_destroy_if_driver(s_wifi_driver);
+        s_wifi_driver = NULL;
+    }
+    
+    // Desalocar recursos da interface de rede wifi esp_netif_t
+    if (s_wifi_netif != NULL) {
+        esp_netif_destroy(s_wifi_netif);
+    }
+
+    if (s_wifi_event_group != NULL) {
+        xEventGroupClearBits(s_wifi_event_group, WIFI_STA_CONNECTED_BIT);
+        xEventGroupClearBits(s_wifi_event_group, WIFI_EVENT_STA_DISCONNECTED);
+        xEventGroupClearBits(s_wifi_event_group, WIFI_STA_IPV4_OBTAINED_BIT);
+    }
+
+    // Definir referencia de interface de rede para nulo
+    s_wifi_netif = NULL;
+
+    ESP_LOGI(TAG, "WiFi encerrado!");
+    return ESP_OK;
+}
+
+esp_err_t wifi_station_reconnect(void){
+    esp_err_t esp_ret;
+
+    // Encerrar conexão WiFi
+    esp_ret = wifi_station_stop();
+    if (esp_ret != ESP_OK ) {
+        ESP_LOGE(TAG, "Falha ao encerrar WiFi durante reconexão");
+        return esp_ret;
+    }
+
+    // Iniciar conexão WiFi
+    esp_ret = wifi_station_init(NULL);
+    if (esp_ret != ESP_OK ) {
+        ESP_LOGE(TAG, "Falha ao iniciar WiFi durante reconexão");
+        return esp_ret;
+    }
+
+    return ESP_OK;
 }

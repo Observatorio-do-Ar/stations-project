@@ -1,3 +1,4 @@
+#include "freertos/idf_additions.h"
 #ifndef WIFI_STATION_H
 
 #include "esp_err.h"
