@@ -87,11 +87,11 @@ static void on_wifi_event(
 
             // Imprimir informação do ponto de acesso
             wifi_event_sta_connected_t *event_sta_connected = (wifi_event_sta_connected_t*) event_data;
-            ESP_LOGE(TAG, "Conectado ao ponto de acesso");
-            ESP_LOGE(TAG, "SSID: %s", (char*)event_sta_connected->ssid);
-            ESP_LOGE(TAG, "Canal: %d", event_sta_connected->channel);
-            ESP_LOGE(TAG, "Modo de Auth: %d", event_sta_connected->authmode);
-            ESP_LOGE(TAG, "AID: %d", event_sta_connected->aid);
+            ESP_LOGI(TAG, "Conectado ao ponto de acesso");
+            ESP_LOGI(TAG, "SSID: %s", (char*)event_sta_connected->ssid);
+            ESP_LOGI(TAG, "Canal: %d", event_sta_connected->channel);
+            ESP_LOGI(TAG, "Modo de Auth: %d", event_sta_connected->authmode);
+            ESP_LOGI(TAG, "AID: %d", event_sta_connected->aid);
 
             //Registra função callback para recebimento de dados pelo driver wifi
             wifi_netif_driver_t driver = esp_netif_get_io_driver(s_wifi_netif);
@@ -109,6 +109,7 @@ static void on_wifi_event(
 
             //Avisa no grupo de eventos que a estação está conectada a um ponto de acesso
             xEventGroupSetBits(s_wifi_event_group, WIFI_STA_CONNECTED_BIT);
+            break;
 
         // Desconectado do ponto de acesso
         case WIFI_EVENT_STA_DISCONNECTED:
@@ -117,6 +118,7 @@ static void on_wifi_event(
             }
             // Limpa bit que indica conexão WiFi
             xEventGroupClearBits(s_wifi_event_group, WIFI_STA_CONNECTED_BIT);
+            ESP_LOGE(TAG, "Wifi em modo estação desconectado do ponto de acesso");
 
             #if CONFIG_WIFI_STA_AUTO_RECONNECT
                 ESP_LOGE(TAG, "Tentando reconectar...");
@@ -244,7 +246,7 @@ static void wifi_start(
 * Definição de funções publicas (wifi_station.h)
 */
  // Inicializar interface de rede e driver WiFi em modo estação
-esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
+esp_err_t wifi_station_init(EventGroupHandle_t event_group)
 {
     esp_err_t esp_ret;
     ESP_LOGI(TAG, "Iniciando WiFi em modo estação...");
@@ -435,7 +437,7 @@ esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
 }
 
 
-esp_err_t wifi_station_stop(void)
+esp_err_t wifi_sta_stop()
 {
     esp_err_t esp_ret;
     ESP_LOGI(TAG, "Parando WiFi...");
@@ -580,11 +582,11 @@ esp_err_t wifi_station_stop(void)
     return ESP_OK;
 }
 
-esp_err_t wifi_station_reconnect(void){
+esp_err_t wifi_station_reconnect(){
     esp_err_t esp_ret;
 
     // Encerrar conexão WiFi
-    esp_ret = wifi_station_stop();
+    esp_ret = wifi_sta_stop();
     if (esp_ret != ESP_OK ) {
         ESP_LOGE(TAG, "Falha ao encerrar WiFi durante reconexão");
         return esp_ret;

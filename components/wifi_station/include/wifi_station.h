@@ -1,14 +1,14 @@
-#include "freertos/idf_additions.h"
 #ifndef WIFI_STATION_H
 
 #include "esp_err.h"
+#include "freertos/idf_additions.h"
 
 /**
 * @brief Bits de eventos para eventos WiFi
 */
 #define WIFI_STA_CONNECTED_BIT BIT0
 #define WIFI_STA_IPV4_OBTAINED_BIT BIT1
-#define WIFI_STA_IPV6_OBTAINED_BIT BIT1
+//#define WIFI_STA_IPV6_OBTAINED_BIT BIT2
 
 /**
 * @brief Inicializa WiFi em modo estação
@@ -33,7 +33,7 @@ esp_err_t wifi_station_init(EventGroupHandle_t event_group);
 * @return
 *   - ESP_OK
 */
-esp_err_t wifi_station_stop(void);
+esp_err_t wifi_sta_stop();
 
 /**
 * @brief Tenta reestabelecer a conexão
@@ -41,5 +41,5 @@ esp_err_t wifi_station_stop(void);
 * @return
 *   - ESP_OK
 */
-esp_err_t wifi_station_reconnect(void);
+esp_err_t wifi_station_reconnect();
 #endif //WIFI_STATION_H

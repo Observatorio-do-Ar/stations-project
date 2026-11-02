@@ -4,7 +4,7 @@ set(include_dirs "include")
 if (CONFIG_WIFI_STA_CONNECT)
     list(
         APPEND srcs
-        "wifi_sta.c"
+        "wifi_station.c"
     )
 endif()
 

@@ -1,3 +1,3 @@
 idf_component_register(SRCS "camera_stream.c"
                     INCLUDE_DIRS "."
-                    REQUIRES wifi_station)
+                    REQUIRES wifi_station nvs_flash esp_event esp_netif)
