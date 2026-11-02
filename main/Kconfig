@@ -83,3 +83,29 @@ menu "WiFi STA Configuration"
 
     endif
 endmenu
+
+menu "Camera Service Configuration"
+    config CAMERA_SERVICE
+        bool "Utilizar serviços de câmera"
+        default n
+        help
+            "Habilitar serviço de captura de imagem com câmera integrada"
+    
+    if CAMERA_SERVICE
+        choice
+            prompt "Escolha o modelo da placa utilizada"
+            default BOARD_ESP32S3_WROOM
+            help
+                "Selecione o modelo da placa na qual a câmera está integrada"
+            config BOARD_ESP32CAM_AITHINKER
+                bool "Modelo ESP32CAM AITHINKER"
+            config BOARD_ESP32S3_WROOM
+                bool "Modelo ESP32S3_WROOM"
+            config BOARD_ESP32S3_GOOUUU
+                bool "Modelo ESP32S3 GOOUUU"
+            config BOARD_ESP32S3_XIAO
+                bool "Modelo ESP32S3 XIAO"
+        endchoice
+    endif
+
+endmenu

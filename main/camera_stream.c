@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 
 #include "wifi_station.h"
+#include "camera_service.h"
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -100,21 +101,29 @@ void app_main(void)
         ESP_LOGE(TAG, "Não foi possivel receber endereço IP");
         abort();
     }
-
     ESP_LOGI(TAG, "Conectado à rede");
 
-
-    while (1) {
-        
-    // Make sure we are still connected
-    if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
-        ESP_LOGI(TAG, "Conectado à rede WiFi");
-    } else {
-        ESP_LOGE(TAG, "Conexão Perdida");
+    /******************************************************************************************
+    * Trecho de conexão WiFi
+    */
+    esp_ret = camera_service_init();
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(TAG, "Não foi possivel inicializar o driver da câmera");
         abort();
     }
+    ESP_LOGI(TAG, "Driver de câmera iniciado");
 
-    // Delay
-    vTaskDelay(intervalo_ms / portTICK_PERIOD_MS);
+    while (1) 
+    {    
+        // Make sure we are still connected
+        if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
+            ESP_LOGI(TAG, "Conectado à rede WiFi");
+        } else {
+            ESP_LOGE(TAG, "Conexão Perdida");
+            abort();
+        }
+
+        // Delay
+        vTaskDelay(intervalo_ms / portTICK_PERIOD_MS);
     }
 }
