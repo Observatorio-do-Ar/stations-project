@@ -23,6 +23,7 @@ typedef enum {
 typedef struct camera_service_frame camera_service_frame_t;
 
 esp_err_t camera_service_init();
+esp_err_t camera_service_af_init();
 esp_err_t camera_service_capture(camera_service_frame_t** out);
 esp_err_t camera_service_frame_release(camera_service_frame_t *frame);
 

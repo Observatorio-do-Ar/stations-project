@@ -8,6 +8,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
+#include "sdkconfig.h"
 
 #include "wifi_station.h"
 #include "camera_service.h"
@@ -112,6 +113,15 @@ void app_main(void)
         abort();
     }
     ESP_LOGI(TAG, "Driver de câmera iniciado");
+    
+    #if CONFIG_CAMERA_AF_SUPPORT
+        esp_ret = camera_service_af_init();
+        if (esp_ret != ESP_OK) {
+            ESP_LOGW(TAG, "Não foi possível iniciar foco automático, erro %d", esp_ret);
+        } else if (esp_ret == ESP_OK) {
+            ESP_LOGW(TAG, "Foco automático iniciado");
+        }
+    #endif
 
     camera_service_frame_t* camera_service_frame = NULL;
 
@@ -124,6 +134,7 @@ void app_main(void)
             ESP_LOGE(TAG, "Conexão Perdida");
             abort();
         }
+
 
         esp_ret = camera_service_capture(&camera_service_frame);
         if (esp_ret != ESP_OK) {

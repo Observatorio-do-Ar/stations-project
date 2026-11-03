@@ -1,8 +1,11 @@
 #include "camera_pinout.h"
 #include "camera_service.h"
 #include "esp_camera.h"
+#include "esp_camera_af.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
+#include "sensor.h"
 
 
 /***********************************************
@@ -66,13 +69,13 @@ esp_err_t camera_service_init()
     .ledc_timer = LEDC_TIMER_0,
     .ledc_channel = LEDC_CHANNEL_0,
 
-    .pixel_format = PIXFORMAT_RGB565, //YUV422,GRAYSCALE,RGB565,JPEG
+    .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
     .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
 
     .jpeg_quality = 12, //0-63, for OV series camera sensors, lower number means higher quality
-    .fb_count = 1,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
+    .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
     .fb_location = CAMERA_FB_IN_PSRAM,
-    .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
+    .grab_mode = CAMERA_GRAB_LATEST,
     .jpeg_buffer_size = 0, //Set to a custom size in bytes for JPEG mode, or 0 to use the default size
     };
     ESP_LOGI(TAG, "Configurações de câmera carregadas");
@@ -85,8 +88,38 @@ esp_err_t camera_service_init()
     
     return ESP_OK;
 }
-// camera_service_
-esp_err_t camera_service_capture(camera_service_frame_t** out){
+
+esp_err_t camera_service_af_init()
+{
+    sensor_t *img_sensor = esp_camera_sensor_get();
+    if (!img_sensor) {
+        ESP_LOGE(TAG, "AF: Sem referencia para o sensor");
+        return ESP_FAIL;
+    }
+
+    if (!esp_camera_af_is_supported(img_sensor)) {
+        ESP_LOGE(TAG, "AF: Auto Foco não suportado pela câmera");
+        return ESP_FAIL;
+    }
+
+    esp_camera_af_config_t af_config = {
+        .mode = ESP_CAMERA_AF_MODE_AUTO,
+        .timeout_ms = CONFIG_CAMERA_AF_DEFAULT_TIMEOUT_MS
+    };
+
+    // To-do: Aprimorar tratamento de erro
+    esp_err_t esp_ret = esp_camera_af_init(img_sensor, &af_config);
+    if (esp_ret != ESP_OK) {
+        ESP_LOGW(TAG, "AF: Falha ao iniciar foco automatico");
+        return ESP_FAIL;
+    }
+
+    return ESP_OK;
+
+}
+
+esp_err_t camera_service_capture(camera_service_frame_t** out)
+{
     ESP_LOGI(TAG, "Capturando Imagem...");
     camera_fb_t *camera_fb = esp_camera_fb_get();
     if (!camera_fb) {
