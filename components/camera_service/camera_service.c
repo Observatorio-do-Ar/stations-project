@@ -24,17 +24,17 @@ static camera_config_t camera_config;
 static frame_pixformat_t enum_from_cameralib(frame_pixformat_t f)
 {
     switch (f) {
-        case FRAME_PIXFORMAT_RGB565:    return    PIXFORMAT_RGB565;    
-        case FRAME_PIXFORMAT_YUV422:    return    PIXFORMAT_YUV422;
-        case FRAME_PIXFORMAT_YUV420:    return    PIXFORMAT_YUV420;
-        case FRAME_PIXFORMAT_GRAYSCALE: return    PIXFORMAT_GRAYSCALE;
-        case FRAME_PIXFORMAT_JPEG:      return    PIXFORMAT_JPEG;
-        case FRAME_PIXFORMAT_RGB888:    return    PIXFORMAT_RGB888;
-        case FRAME_PIXFORMAT_RAW:       return    PIXFORMAT_RAW;
-        case FRAME_PIXFORMAT_RGB444:    return    PIXFORMAT_RGB444;
-        case FRAME_PIXFORMAT_RGB555:    return    PIXFORMAT_RGB555;
-        case FRAME_PIXFORMAT_RAW8:      return    PIXFORMAT_RAW8;
-        case FRAME_UNSPECIFIED:         return    FRAME_UNSPECIFIED;
+        case PIXFORMAT_RGB565:    return    FRAME_PIXFORMAT_RGB565;    
+        case PIXFORMAT_YUV422:    return    FRAME_PIXFORMAT_YUV422;
+        case PIXFORMAT_YUV420:    return    FRAME_PIXFORMAT_YUV420;
+        case PIXFORMAT_GRAYSCALE: return    FRAME_PIXFORMAT_GRAYSCALE;
+        case PIXFORMAT_JPEG:      return    FRAME_PIXFORMAT_JPEG;
+        case PIXFORMAT_RGB888:    return    FRAME_PIXFORMAT_RGB888;
+        case PIXFORMAT_RAW:       return    FRAME_PIXFORMAT_RAW;
+        case PIXFORMAT_RGB444:    return    FRAME_PIXFORMAT_RGB444;
+        case PIXFORMAT_RGB555:    return    FRAME_PIXFORMAT_RGB555;
+        case PIXFORMAT_RAW8:      return    FRAME_PIXFORMAT_RAW8;
+        case FRAME_UNSPECIFIED:   return    FRAME_UNSPECIFIED;
     }
     return FRAME_UNSPECIFIED;
 }
@@ -133,30 +133,65 @@ esp_err_t camera_service_capture(camera_service_frame_t** out)
 
 esp_err_t camera_service_frame_release(camera_service_frame_t *frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Buffer vazio");
+        ESP_LOGI(TAG, "Frame Release: Buffer vazio");
         return ESP_OK;
     }
     esp_camera_fb_return((camera_fb_t*)frame);
     return ESP_OK;
 }
 
-/* const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
+const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Frame Data: Handle fb vazio");
+        return ESP_OK;
+    }
 
-} */
+    uint8_t *pix_buf = ((camera_fb_t *)frame)->buf;
+    if (!pix_buf) {
+        ESP_LOGI(TAG, "Frame Data: Ponteiro para dados de pixel nulo");
+        return ESP_OK;
+    }
 
-/* pixformat_t camera_service_frame_format(const camera_service_frame_t frame){
+    return pix_buf;
 
-}  */
+} 
 
-/* size_t camera_service_frame_len(const camera_service_frame_t *frame){
+frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Frame Format: Handle fb vazio");
+        return ESP_OK;
+    }
 
-} */
+    pixformat_t pix_format = enum_from_cameralib(
+        ((camera_fb_t*)frame)->format
+    );
 
-/* size_t camera_service_frame_width(const camera_service_frame_t *frame){
-
-} */
-
-/* size_t camera_service_frame_legth(const camera_service_frame_t *frame){
-
+    return pix_format;
 }
- */
+
+size_t camera_service_frame_len(const camera_service_frame_t *frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
+        return ESP_OK;
+    }
+
+    return ((camera_fb_t*)frame)->len;
+}
+
+size_t camera_service_frame_width(const camera_service_frame_t *frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
+        return ESP_OK;
+    }
+
+    return ((camera_fb_t*)frame)->width;
+}
+
+size_t camera_service_frame_length(const camera_service_frame_t *frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
+        return ESP_OK;
+    }
+
+    return ((camera_fb_t*)frame)->height;
+}

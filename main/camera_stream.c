@@ -124,6 +124,11 @@ void app_main(void)
     #endif
 
     camera_service_frame_t* camera_service_frame = NULL;
+    const uint8_t* camera_pix_frame = NULL;
+    frame_pixformat_t camera_pix_format;
+    size_t camera_pix_len;
+    size_t camera_pix_width;
+    size_t camera_pix_length;
 
     while (1) 
     {    
@@ -140,6 +145,24 @@ void app_main(void)
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao capturar imagem");
         }
+
+        camera_pix_frame = camera_service_frame_data(camera_service_frame);
+        if (camera_pix_frame)
+        {
+            ESP_LOGI(TAG, "Ponteiro para quadro de pixel recebido !");
+        }
+        
+        camera_pix_format = camera_service_frame_format(camera_service_frame);
+        ESP_LOGI(TAG, "Formato de pixel: %d", camera_pix_format);
+
+        camera_pix_len = camera_service_frame_len(camera_service_frame);
+        ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %lu", camera_pix_len);
+
+        camera_pix_width = camera_service_frame_width(camera_service_frame);
+        ESP_LOGI(TAG, "Largura de pixel: %lu", camera_pix_width);
+
+        camera_pix_length = camera_service_frame_length(camera_service_frame);
+        ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
 
         esp_ret = camera_service_frame_release(camera_service_frame);
         if (esp_ret != ESP_OK) {
