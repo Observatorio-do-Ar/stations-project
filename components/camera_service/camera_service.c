@@ -11,13 +11,6 @@
 static const char *TAG = "camera_service";
 
 /***********************************************
-* Definição de referência opaca
-*/
-struct camera_service_frame {
-    camera_fb_t *fb;
-};
-
-/***********************************************
 * Variáveis globais estáticas
 */
 static camera_config_t camera_config;
@@ -92,14 +85,27 @@ esp_err_t camera_service_init()
     
     return ESP_OK;
 }
+// camera_service_
+esp_err_t camera_service_capture(camera_service_frame_t** out){
+    ESP_LOGI(TAG, "Capturando Imagem...");
+    camera_fb_t *camera_fb = esp_camera_fb_get();
+    if (!camera_fb) {
+        return ESP_FAIL;
+    }
+    ESP_LOGI(TAG, "Imagem capturada com sucesso");
 
-/* esp_err_t camera_service_capture(uint8_t** out){
+    *out = (camera_service_frame_t*) camera_fb;
+    return ESP_OK;
+}
 
-} */
-
-/* esp_err_t camera_service_frame_release(const camera_service_frame_t *frame){
-
-} */
+esp_err_t camera_service_frame_release(camera_service_frame_t *frame){
+    if (!frame) {
+        ESP_LOGI(TAG, "Buffer vazio");
+        return ESP_OK;
+    }
+    esp_camera_fb_return((camera_fb_t*)frame);
+    return ESP_OK;
+}
 
 /* const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
 

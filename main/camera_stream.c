@@ -104,7 +104,7 @@ void app_main(void)
     ESP_LOGI(TAG, "Conectado à rede");
 
     /******************************************************************************************
-    * Trecho de conexão WiFi
+    * Trecho de iniciação do driver da câmera
     */
     esp_ret = camera_service_init();
     if (esp_ret != ESP_OK) {
@@ -113,6 +113,8 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "Driver de câmera iniciado");
 
+    camera_service_frame_t* camera_service_frame = NULL;
+
     while (1) 
     {    
         // Make sure we are still connected
@@ -120,6 +122,17 @@ void app_main(void)
             ESP_LOGI(TAG, "Conectado à rede WiFi");
         } else {
             ESP_LOGE(TAG, "Conexão Perdida");
+            abort();
+        }
+
+        esp_ret = camera_service_capture(&camera_service_frame);
+        if (esp_ret != ESP_OK) {
+            ESP_LOGE(TAG, "Falha ao capturar imagem");
+        }
+
+        esp_ret = camera_service_frame_release(camera_service_frame);
+        if (esp_ret != ESP_OK) {
+            ESP_LOGE(TAG, "Falha ao liberar buffer");
             abort();
         }
 
