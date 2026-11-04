@@ -109,3 +109,45 @@ menu "Camera Service Configuration"
     endif
 
 endmenu
+
+
+menu "MQTT Service Configuration"
+    config MQTT_SERVICE
+        bool "Utilizar serviços MQTT"
+        default n
+        help
+            Habilitar serviço de payload por MQTT
+    
+    if MQTT_SERVICE
+        config MQTT_BROKER_URI
+            string "Broker URL"
+            default "mqtts://test.mosquitto.org:8883"
+            help 
+                URL de servidor broker na qual o cliente mqtt vai se conectar
+        
+        config MQTT_SERVER_CA_FILE
+            string "Caminho do certificado CA do broker"
+            default "certs/ca-respira.crt"
+            help
+                Caminho relativo do certificado
+
+        config MQTT_USERNAME
+            string "Nome de usuário do broker"
+            default "meu_usuario"
+            help
+                Caminho relativo do certificado
+
+        config MQTT_USERNAME_PASSWORD
+            string "Senha de usuário do broker"
+            default "minha_senha"
+            help
+                Caminho relativo do certificado
+
+        config MQTT_CLIENT_ID
+            string "Identificação de cliente"
+            default "estacao_laai"
+            help
+                Identificação do cliente para verificação de ACL 
+    endif
+            
+endmenu
