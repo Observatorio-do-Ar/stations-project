@@ -7,4 +7,5 @@ idf_component_register(
         esp_event
         esp_netif
         camera_service
+        mqtt_service
 )

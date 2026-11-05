@@ -9,8 +9,8 @@
 #include <string.h>
 
 static const char *TAG = "mqtt_service";
-extern const uint8_t server_cert_crt_start[] asm("_binary_respira_crt_start");
-extern const uint8_t server_cert_crt_end[] asm("_binary_respira_crt_end");
+extern const uint8_t server_cert_crt_start[] asm("_binary_ca_respira_crt_start");
+extern const uint8_t server_cert_crt_end[] asm("_binary_ca_respira_crt_end");
 
 /***********************************************
 * Protótipos de funções privadas
@@ -55,12 +55,14 @@ esp_err_t mqtt_service_init(esp_mqtt_client_handle_t *client_out){
             .authentication.password = CONFIG_MQTT_USERNAME_PASSWORD
         }
     };
-
+    
     *client_out = esp_mqtt_client_init(&mqtt_cfg);
     if (!(*client_out)) {
         ESP_LOGE(TAG, "Init: Falha ao criar cliente");
         return ESP_FAIL;
     }
+    ESP_LOGI(TAG, "Init: Cliente configurado");
+    vTaskDelay(1000 / portTICK_PERIOD_MS);
 
     esp_ret = esp_mqtt_client_register_event(
         *client_out,
@@ -72,12 +74,18 @@ esp_err_t mqtt_service_init(esp_mqtt_client_handle_t *client_out){
         ESP_LOGE(TAG, "Init: Falha ao registrar operador de eventos");
         return ESP_FAIL;
     }
+    ESP_LOGI(TAG, "Init: Operador de eventos registrado");
+
 
     esp_ret = esp_mqtt_client_start(*client_out); 
-    if (esp_ret != ESP_OK) {
+    if (esp_ret == ESP_ERR_INVALID_ARG) {
+        ESP_LOGE(TAG, "Init: Argumentos invalidos iniciar cliente MQTT");
+        return ESP_FAIL;
+    } else if (esp_ret == ESP_FAIL) {
         ESP_LOGE(TAG, "Init: Falha ao iniciar cliente MQTT");
         return ESP_FAIL;
     }
+    ESP_LOGI(TAG, "Init: resultado da inicialização: %d", esp_ret);
 
     return ESP_OK;
 };

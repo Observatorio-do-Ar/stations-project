@@ -5,6 +5,7 @@
 #include "esp_netif_types.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
+#include "mqtt_client.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -12,8 +13,10 @@
 
 #include "wifi_station.h"
 #include "camera_service.h"
+#include "mqtt_service.h"
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
@@ -129,6 +132,18 @@ void app_main(void)
     size_t camera_pix_len;
     size_t camera_pix_width;
     size_t camera_pix_length;
+
+    /******************************************************************************************
+    * Trecho de iniciação do serviço MQTT
+    */
+    esp_mqtt_client_handle_t mqtt_service = NULL;
+    esp_ret = mqtt_service_init(&mqtt_service);
+    if (!mqtt_service) {
+        ESP_LOGE(TAG, "Falha na inicialização do cliente mqtt");
+    }
+
+    ESP_LOGI(TAG, "Estado do cliente MQTT: %d", mqtt_service_get_state(mqtt_service));
+
 
     while (1) 
     {    
