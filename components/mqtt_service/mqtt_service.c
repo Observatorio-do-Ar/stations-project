@@ -30,7 +30,7 @@ static void on_mqtt_event(
     void *event_data
 );
 
-static esp_mqtt_service_connection_state_t enum_from_mqtt_lib();
+static mqtt_service_connection_state_t enum_from_mqtt_lib();
 
 /***********************************************
 * Definição de funções privadas
@@ -56,11 +56,11 @@ static void on_mqtt_event(
     switch (mqtt_event_id) {
         case MQTT_EVENT_CONNECTED:
             if (!mqtt_client || !mqtt_event_client) {
-                ESP_LOGE(TAG, "Evento Connected: Cliente MQTT nulo");
-                return;
+                ESP_LOGE(TAG, "Evento Conectado: Cliente MQTT nulo");
+                break;
             }
             xEventGroupSetBits(mqtt_events, MQTT_CONNECTED_BIT);
-            ESP_LOGI(TAG, "Evento Connected: Cliente MQTT conectado!");
+            ESP_LOGI(TAG, "Evento Conectado: Cliente MQTT conectado!");
             break;
 
         case MQTT_EVENT_DISCONNECTED:
@@ -162,7 +162,7 @@ static void on_mqtt_event(
     return;
 }
 
-static esp_mqtt_service_connection_state_t enum_from_mqtt_lib()
+static mqtt_service_connection_state_t enum_from_mqtt_lib(void)
 {
     esp_mqtt_client_connection_state_t mqtt_state = esp_mqtt_client_get_state(mqtt_client);
 
@@ -180,7 +180,7 @@ static esp_mqtt_service_connection_state_t enum_from_mqtt_lib()
 /***********************************************
 * Definição de funções publicas
 */
-esp_err_t mqtt_service_init(){
+esp_err_t mqtt_service_init(void){
 
     esp_err_t esp_ret;
 
@@ -235,7 +235,7 @@ esp_err_t mqtt_service_init(){
     return ESP_OK;
 }
 
-bool mqtt_service_is_connected()
+bool mqtt_service_is_connected(void)
 {
     if (!mqtt_events){
         ESP_LOGE(TAG, "mqtt_is_connected: grupo de eventos não foi iniciado");
@@ -262,7 +262,7 @@ esp_err_t mqtt_service_wait_connected(uint32_t timeout_ms)
     return (bits & MQTT_CONNECTED_BIT) ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
-esp_mqtt_service_connection_state_t mqtt_service_get_state()
+mqtt_service_connection_state_t mqtt_service_get_state(void)
 {
     return enum_from_mqtt_lib();
 }
