@@ -5,7 +5,6 @@
 #include "esp_netif_types.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
-#include "mqtt_client.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -39,7 +38,7 @@ void app_main(void)
     // Criar loop de eventos padrão
     esp_ret = esp_event_loop_create_default();
     if (esp_ret != ESP_OK) {
-        ESP_LOGE(TAG, "Erro (%d): Falha ao criar evento de loop padrão");
+        ESP_LOGE(TAG, "Erro (%d): Falha ao criar evento de loop padrão", esp_ret);
         abort();
     }
 

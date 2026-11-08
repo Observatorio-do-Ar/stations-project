@@ -3,6 +3,7 @@
 #include "esp_event_base.h"
 #include "esp_log.h"
 #include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
 #include <stdint.h>
@@ -64,19 +65,30 @@ static void on_mqtt_event(
 
         case MQTT_EVENT_DISCONNECTED:
             xEventGroupClearBits(mqtt_events, MQTT_CONNECTED_BIT);
-            ESP_LOGI(TAG, "Evento Disonnected: Cliente MQTT desconectado!");
+            xEventGroupClearBits(mqtt_events, MQTT_SUBSCRIBED_BIT);
+            ESP_LOGI(TAG, "Evento Disconnected: Cliente MQTT desconectado!");
             break;
         
-        case MQTT_EVENT_SUBSCRIBED:
+        case MQTT_EVENT_SUBSCRIBED: {
+            esp_mqtt_error_type_t err = mqtt_event_data->error_handle->error_type;
+            if (err == MQTT_ERROR_TYPE_SUBSCRIBE_FAILED) {
+                ESP_LOGE(TAG, "Evento Subscribed: Falha ao assinar topico!");
+                break;
+            }
+
             xEventGroupSetBits(mqtt_events, MQTT_SUBSCRIBED_BIT);
-            ESP_LOGI(
-                TAG, 
-                "Evento Subscribed: msg_id (%d), retorno (0x%02x)",
-                mqtt_event_data->msg_id,
-                (uint8_t*)mqtt_event_data->data
-            );
+
+            if (mqtt_event_data->data != NULL && mqtt_event_data->data_len > 0) {
+                uint8_t initial_byte = (uint8_t) mqtt_event_data->data[0];
+                ESP_LOGI(
+                    TAG, 
+                    "Evento Subscribed: msg_id (%d), retorno (0x%02x)",
+                    mqtt_event_data->msg_id,
+                    initial_byte
+                );
+            }
             break;
-        
+        }
         case MQTT_EVENT_UNSUBSCRIBED:
             xEventGroupClearBits(mqtt_events, MQTT_SUBSCRIBED_BIT);
             ESP_LOGI(
@@ -96,21 +108,25 @@ static void on_mqtt_event(
         
         case MQTT_EVENT_DATA:
             ESP_LOGI(TAG, "Evento Event_Data: Mensagem recebida");
-            // Print do Tópico
+            
+            if (mqtt_event_data->current_data_offset == 0) {
+                printf(
+                    "Topico: %.*s\r\n",
+                    mqtt_event_data->topic_len,
+                    mqtt_event_data->topic
+                );
+            }
+
             printf(
-                "Topico: %.*s\r\n", 
-                mqtt_event_data->data_len,
-                mqtt_event_data->topic
-            );
-            // Print do dado
-            printf(
-                "Dado: %.*s\r\n", 
+                "Dado [%d/%d]: %.*s\r\n",
+                mqtt_event_data->current_data_offset + mqtt_event_data->data_len,
+                mqtt_event_data->total_data_len,
                 mqtt_event_data->data_len,
                 mqtt_event_data->data
             );
             break;
         
-        case MQTT_EVENT_ERROR:
+        case MQTT_EVENT_ERROR:{
             esp_mqtt_error_type_t error = mqtt_event_data->error_handle->error_type;
             switch (error) {
                 case MQTT_ERROR_TYPE_NONE:
@@ -136,7 +152,8 @@ static void on_mqtt_event(
                     break;
             }
             break;
-        
+        }
+
         case MQTT_EVENT_BEFORE_CONNECT: break;
         case MQTT_EVENT_ANY: break;
         case MQTT_EVENT_DELETED: break;
@@ -191,7 +208,6 @@ esp_err_t mqtt_service_init(){
         return ESP_FAIL;
     }
     ESP_LOGI(TAG, "Init: Cliente configurado");
-    vTaskDelay(1000 / portTICK_PERIOD_MS);
 
     esp_ret = esp_mqtt_client_register_event(
         mqtt_client,
@@ -208,8 +224,8 @@ esp_err_t mqtt_service_init(){
 
     esp_ret = esp_mqtt_client_start(mqtt_client); 
     if (esp_ret == ESP_ERR_INVALID_ARG) {
-        ESP_LOGE(TAG, "Init: Argumentos invalidos iniciar cliente MQTT");
-        return ESP_FAIL;
+        ESP_LOGE(TAG, "Init: Cliente não foi iniciado");
+        return ESP_ERR_INVALID_ARG;
     } else if (esp_ret == ESP_FAIL) {
         ESP_LOGE(TAG, "Init: Falha ao iniciar cliente MQTT");
         return ESP_FAIL;
@@ -217,16 +233,16 @@ esp_err_t mqtt_service_init(){
     ESP_LOGI(TAG, "Init: resultado da inicialização: %d", esp_ret);
 
     return ESP_OK;
-};
+}
 
 bool mqtt_service_is_connected()
 {
-    bool b_mqtt_events_valid = (mqtt_events != NULL);
-    bool b_bits_connected = (
-        (xEventGroupGetBits(mqtt_events) & MQTT_CONNECTED_BIT) != 0
-    );
-    
-    return b_mqtt_events_valid && b_bits_connected;
+    if (!mqtt_events){
+        ESP_LOGE(TAG, "mqtt_is_connected: grupo de eventos não foi iniciado");
+        return false;
+    }
+
+    return ((xEventGroupGetBits(mqtt_events) & MQTT_CONNECTED_BIT) != 0);
 }
 
 esp_err_t mqtt_service_wait_connected(uint32_t timeout_ms)
@@ -240,13 +256,13 @@ esp_err_t mqtt_service_wait_connected(uint32_t timeout_ms)
         MQTT_CONNECTED_BIT, 
         pdFALSE, 
         pdTRUE, 
-        timeout_ms
+        pdMS_TO_TICKS(timeout_ms)
     );
 
     return (bits & MQTT_CONNECTED_BIT) ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
-esp_mqtt_service_connection_state_t mqtt_service_state()
+esp_mqtt_service_connection_state_t mqtt_service_get_state()
 {
     return enum_from_mqtt_lib();
 }
