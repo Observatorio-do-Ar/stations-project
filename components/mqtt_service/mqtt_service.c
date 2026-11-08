@@ -130,25 +130,35 @@ static void on_mqtt_event(
             esp_mqtt_error_type_t error = mqtt_event_data->error_handle->error_type;
             switch (error) {
                 case MQTT_ERROR_TYPE_NONE:
-                    ESP_LOGI(TAG, "Evento Error: Erro desconhecido");
+                    ESP_LOGE(TAG, "Evento Error: Erro desconhecido");
                     break;
 
                 case MQTT_ERROR_TYPE_TCP_TRANSPORT:
-                    ESP_LOGI(
+                    ESP_LOGE(
                         TAG, "Evento Error: Ultimo erro reportado por esp-tls: 0x%x",
                         mqtt_event_data->error_handle->esp_tls_last_esp_err
+                    );
+
+                    ESP_LOGE(
+                        TAG, "Evento Error: Ultimo erro da pilha TLS: 0x%x",
+                        mqtt_event_data->error_handle->esp_tls_stack_err
+                    );
+
+                    ESP_LOGE(
+                        TAG, "Evento Error: Verificação de certificado: 0x%x",
+                        mqtt_event_data->error_handle->esp_tls_cert_verify_flags
                     );
                     break;
 
                 case MQTT_ERROR_TYPE_CONNECTION_REFUSED:
-                    ESP_LOGI(
+                    ESP_LOGE(
                         TAG, "Evento Error: Conexão recusada - erro (0x%x)", 
                         mqtt_event_data->error_handle->connect_return_code
                     );
                     break;
 
                 case MQTT_ERROR_TYPE_SUBSCRIBE_FAILED:
-                    ESP_LOGI(TAG, "Evento Error: Falha ao se inscrever");
+                    ESP_LOGE(TAG, "Evento Error: Falha ao se inscrever");
                     break;
             }
             break;
