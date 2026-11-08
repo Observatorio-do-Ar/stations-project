@@ -10,6 +10,7 @@
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "sdkconfig.h"
+#include <stddef.h>
 
 #include "wifi_station.h"
 #include "camera_service.h"
@@ -108,6 +109,20 @@ void app_main(void)
     ESP_LOGI(TAG, "Conectado à rede");
 
     /******************************************************************************************
+    * Trecho de iniciação do serviço MQTT
+    */
+    esp_ret = mqtt_service_init();
+    if (esp_ret) {
+        ESP_LOGE(TAG, "Falha na inicialização do cliente mqtt");
+    }
+
+    esp_err_t mqtt_wait_connected = mqtt_service_wait_connected(conexao_timeout);
+    if (mqtt_wait_connected != ESP_OK) {
+        ESP_LOGE(TAG, "Timeout do cliente mqtt ao broker");
+    }
+    //ESP_LOGI(TAG, "Estado do cliente MQTT: %d", mqtt_service_get_state());
+
+    /******************************************************************************************
     * Trecho de iniciação do driver da câmera
     */
     esp_ret = camera_service_init();
@@ -133,23 +148,14 @@ void app_main(void)
     size_t camera_pix_width;
     size_t camera_pix_length;
 
-    /******************************************************************************************
-    * Trecho de iniciação do serviço MQTT
-    */
-    esp_mqtt_client_handle_t mqtt_service = NULL;
-    esp_ret = mqtt_service_init(&mqtt_service);
-    if (!mqtt_service) {
-        ESP_LOGE(TAG, "Falha na inicialização do cliente mqtt");
-    }
-
-    ESP_LOGI(TAG, "Estado do cliente MQTT: %d", mqtt_service_get_state(mqtt_service));
-
-
     while (1) 
     {    
+        ESP_LOGI(TAG, "****************************************************");
+        ESP_LOGI(TAG, "Inicio do Loop");
+
         // Make sure we are still connected
         if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
-            ESP_LOGI(TAG, "Conectado à rede WiFi");
+            ESP_LOGI(TAG, "Teste de Conexão: ainda conectado à rede WiFi");
         } else {
             ESP_LOGE(TAG, "Conexão Perdida");
             abort();
