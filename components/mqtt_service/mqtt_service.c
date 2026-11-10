@@ -6,6 +6,7 @@
 #include "freertos/projdefs.h"
 #include "mqtt_client.h"
 #include "sdkconfig.h"
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -275,4 +276,46 @@ esp_err_t mqtt_service_wait_connected(uint32_t timeout_ms)
 mqtt_service_connection_state_t mqtt_service_get_state(void)
 {
     return enum_from_mqtt_lib();
+}
+
+esp_err_t mqtt_service_publish(
+    const char *topic, 
+    const void *data, 
+    size_t data_len, 
+    uint8_t data_qos, 
+    bool data_retain
+)
+{
+    if (data_len == 0 || data_len > INT_MAX) {
+        ESP_LOGE(TAG, "Publish: Tamanho invalido de payload");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (topic == NULL || data == NULL || data_qos >2) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    
+    bool b_connected = mqtt_service_is_connected();
+    if (!mqtt_client || !b_connected) {
+        ESP_LOGE(TAG, "Publish: Cliente MQTT não iniciado ou desconectado");
+        return ESP_ERR_INVALID_STATE;
+    }
+    
+    int msg_id;
+    msg_id = esp_mqtt_client_publish(
+        mqtt_client,
+        topic, 
+        (const char *) data, 
+        data_len,
+        data_qos,
+        data_retain
+    );
+
+    if (msg_id >=0) {
+        return ESP_OK;
+    } else if (msg_id == -2) {
+        return ESP_ERR_NO_MEM;
+    } else {
+        return ESP_FAIL;
+    }
 }
