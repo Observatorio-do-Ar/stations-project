@@ -86,6 +86,10 @@ esp_err_t camera_service_init()
         return esp_ret;
     }
     
+    esp_ret = camera_service_orientation(CONFIG_CAMERA_VFLIP, CONFIG_CAMERA_HMIRROR);
+    if (esp_ret == ESP_OK) {
+        ESP_LOGI(TAG, "Init: Espelhamento aplicado");
+    }
     return ESP_OK;
 }
 
@@ -194,4 +198,23 @@ size_t camera_service_frame_length(const camera_service_frame_t *frame){
     }
 
     return ((camera_fb_t*)frame)->height;
+}
+
+esp_err_t camera_service_orientation(bool b_vflip, bool b_hflip){
+
+    sensor_t* s = esp_camera_sensor_get();
+    if (!s) {
+        ESP_LOGE(TAG, "Orientation: Sensor não iniciado");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    if (!s->set_vflip || !s->set_hmirror) {
+        ESP_LOGW(TAG, "Orientation: Espelhamento indisponivel");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
+    s->set_vflip(s, b_vflip);
+    s->set_hmirror(s, b_hflip);
+    
+    return ESP_OK;
 }

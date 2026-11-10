@@ -34,4 +34,6 @@ size_t camera_service_frame_len(const camera_service_frame_t *frame);
 size_t camera_service_frame_width(const camera_service_frame_t *frame);
 size_t camera_service_frame_length(const camera_service_frame_t *frame);
 
+esp_err_t camera_service_orientation(bool vflip, bool h_mirror);
+
 #endif //CAMERA_SERVICE_H

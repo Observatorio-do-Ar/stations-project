@@ -106,8 +106,19 @@ menu "Camera Service Configuration"
             config BOARD_ESP32S3_XIAO
                 bool "Modelo ESP32S3 XIAO"
         endchoice
-    endif
 
+        config CAMERA_VFLIP
+            bool "Espelhamento vertical"
+            default y
+            help
+            "Espelhar a imagem da câmera verticalmente"
+
+        config CAMERA_HMIRROR
+            bool "Espelhamento horizontal"
+            default y
+            help
+            "Espelhar a imagem da câmera horizontalmente"
+    endif
 endmenu
 
 
