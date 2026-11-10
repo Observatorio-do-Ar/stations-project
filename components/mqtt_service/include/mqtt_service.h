@@ -3,7 +3,7 @@
 #include "esp_err.h"
 #include <stddef.h>
 #include <stdint.h>
-#include <sys/_intsup.h>
+#include <stdbool.h>
 
 typedef enum mqtt_service_connection_state_t{
     MQTT_SERVICE_STATE_NOT_INITIALIZED = 0,  /*!< MQTT Client is not initialized */
@@ -27,12 +27,13 @@ esp_err_t mqtt_service_publish(
     bool data_retain
 );
 
-esp_err_t mqtt_service_enqueue(
+/* To-do: Definir quando precisar de envio não bloqueante
+ esp_err_t mqtt_service_enqueue(
     const char* topic,
     const void* data,
     size_t data_len,
     uint8_t data_qos,
     bool data_retain
 );
-
+ */
 #endif // MQTT_SERVICE_H
