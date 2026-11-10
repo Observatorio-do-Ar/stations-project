@@ -5,7 +5,6 @@
 #include "esp_netif_types.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
-#include "mqtt_client.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -39,7 +38,7 @@ void app_main(void)
     // Criar loop de eventos padrão
     esp_ret = esp_event_loop_create_default();
     if (esp_ret != ESP_OK) {
-        ESP_LOGE(TAG, "Erro (%d): Falha ao criar evento de loop padrão");
+        ESP_LOGE(TAG, "Erro (%d): Falha ao criar evento de loop padrão", esp_ret);
         abort();
     }
 
@@ -184,6 +183,11 @@ void app_main(void)
 
         camera_pix_length = camera_service_frame_length(camera_service_frame);
         ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
+
+        /* const char * data= "imagem_capturada!";
+        mqtt_service_publish("respira/teste", data, strlen(data), 1, false); */
+        
+        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 1, false);
 
         esp_ret = camera_service_frame_release(camera_service_frame);
         if (esp_ret != ESP_OK) {
