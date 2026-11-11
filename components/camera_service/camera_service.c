@@ -4,9 +4,14 @@
 #include "esp_camera_af.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "freertos/idf_additions.h"
 #include "sdkconfig.h"
 #include "sensor.h"
 
+/***********************************************
+* Bits de Event Group
+*/
+#define CAMERA_INIT_BIT BIT0
 
 /***********************************************
 * Etiqueta para debug
@@ -17,6 +22,7 @@ static const char *TAG = "camera_service";
 * Variáveis globais estáticas
 */
 static camera_config_t camera_config;
+static EventGroupHandle_t camera_events;
 
 /***********************************************
 * Definição de funções privada
@@ -44,7 +50,13 @@ static frame_pixformat_t enum_from_cameralib(frame_pixformat_t f)
 */
 
 esp_err_t camera_service_init()
-{
+{   
+    camera_events = xEventGroupCreate();
+    if (!camera_events){
+        ESP_LOGE(TAG, "Init: Sem memória para grupo de eventos");
+        return ESP_ERR_NO_MEM;
+    }
+
     camera_config = (camera_config_t) {
     .pin_pwdn = CAM_PIN_PWDN,
     .pin_reset = CAM_PIN_RESET,
@@ -70,7 +82,7 @@ esp_err_t camera_service_init()
     .ledc_channel = LEDC_CHANNEL_0,
 
     .pixel_format = PIXFORMAT_JPEG, //YUV422,GRAYSCALE,RGB565,JPEG
-    .frame_size = FRAMESIZE_QVGA,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
+    .frame_size = FRAMESIZE_QHD,    //QQVGA-UXGA, For ESP32, do not use sizes above QVGA when not JPEG. The performance of the ESP32-S series has improved a lot, but JPEG mode always gives better frame rates.
 
     .jpeg_quality = 12, //0-63, for OV series camera sensors, lower number means higher quality
     .fb_count = 2,       //When jpeg mode is used, if fb_count more than one, the driver will work in continuous mode.
@@ -90,6 +102,8 @@ esp_err_t camera_service_init()
     if (esp_ret == ESP_OK) {
         ESP_LOGI(TAG, "Init: Espelhamento aplicado");
     }
+
+    xEventGroupSetBits(camera_events, CAMERA_INIT_BIT);
     return ESP_OK;
 }
 
@@ -159,6 +173,14 @@ const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
     return pix_buf;
 
 } 
+
+bool camera_service_is_init(){
+    if (!camera_events) {
+        ESP_LOGE(TAG, "Grupo de eventos não iniciado");
+        return false;
+    }
+    return(((xEventGroupGetBits(camera_events) & CAMERA_INIT_BIT) != 0));
+}
 
 frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame){
     if (!frame) {

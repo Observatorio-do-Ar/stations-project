@@ -2,6 +2,7 @@
 #define CAMERA_SERVICE_H
 
 #include <stddef.h>
+#include <stdbool.h>
 #include "stddef.h"
 #include "stdint.h"
 #include "esp_err.h"
@@ -25,11 +26,11 @@ typedef struct camera_service_frame camera_service_frame_t;
 esp_err_t camera_service_init();
 esp_err_t camera_service_af_init();
 esp_err_t camera_service_capture(camera_service_frame_t** out);
+const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame);
 esp_err_t camera_service_frame_release(camera_service_frame_t *frame);
 
-const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame);
-frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame); 
-
+bool  camera_service_is_init(void);
+frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame);
 size_t camera_service_frame_len(const camera_service_frame_t *frame);
 size_t camera_service_frame_width(const camera_service_frame_t *frame);
 size_t camera_service_frame_length(const camera_service_frame_t *frame);
