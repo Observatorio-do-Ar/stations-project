@@ -34,8 +34,9 @@ static bool make_topic(
     int n = snprintf(
         topic_out, 
         topic_out_len, 
-        "%s/camera/%lld",
+        "%s/%s/camera/%lld",
         CONFIG_CAMERA_MQTT_CHANNEL_TOPIC_PREFIX,
+        CONFIG_MQTT_CLIENT_ID,
         (long long)timestamp
     );
 
@@ -122,7 +123,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
 
     char topic[100];
     bool b_topic_ok = make_topic(timestamp, topic, sizeof(topic));
-
+    
     if (!b_topic_ok) {
         esp_ret = camera_service_frame_release(camera_service_frame);
         if (esp_ret != ESP_OK) {
@@ -131,8 +132,10 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
         }
         return IMG_TOPIC_ERR;
     }
+    
+    ESP_LOGI(TAG, "Topico: %s", topic);
 
-    esp_ret = mqtt_service_publish(topic, camera_service_frame, camera_pix_len, 0, 0);
+    esp_ret = mqtt_service_publish(topic, camera_pix_frame, camera_pix_len, 1, 0);
    
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Send: Falha na transmissão de imagem");
@@ -141,8 +144,13 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
             ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
             abort();
         }
-        return IMG_CAPTURE_FAIL;
+        return IMG_SEND_FAIL;
     } else {
+        esp_ret = camera_service_frame_release(camera_service_frame);
+        if (esp_ret != ESP_OK) {
+            ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
+            abort();
+        }
         return IMG_OK;
     }
 }

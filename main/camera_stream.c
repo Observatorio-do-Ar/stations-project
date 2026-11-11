@@ -14,9 +14,11 @@
 #include "wifi_station.h"
 #include "camera_service.h"
 #include "mqtt_service.h"
+#include <camera_mqtt_channel.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
@@ -140,12 +142,16 @@ void app_main(void)
         }
     #endif
 
-    camera_service_frame_t* camera_service_frame = NULL;
+    /* camera_service_frame_t* camera_service_frame = NULL;
     const uint8_t* camera_pix_frame = NULL;
     frame_pixformat_t camera_pix_format;
     size_t camera_pix_len;
     size_t camera_pix_width;
-    size_t camera_pix_length;
+    size_t camera_pix_length; */
+
+    time_t now;
+    camera_mqtt_channel_result_t channel_ret;
+    
 
     while (1) 
     {    
@@ -154,14 +160,14 @@ void app_main(void)
 
         // Make sure we are still connected
         if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
-            ESP_LOGI(TAG, "Teste de Conexão: ainda conectado à rede WiFi");
+            ESP_LOGI(TAG, "Teste de Conexão: Ainda conectado à rede WiFi");
         } else {
-            ESP_LOGE(TAG, "Conexão Perdida");
+            ESP_LOGE(TAG, "Teste de Conexão: Conexão Perdida");
             abort();
         }
 
 
-        esp_ret = camera_service_capture(&camera_service_frame);
+        /* esp_ret = camera_service_capture(&camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao capturar imagem");
         }
@@ -184,16 +190,19 @@ void app_main(void)
         camera_pix_length = camera_service_frame_length(camera_service_frame);
         ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
 
-        /* const char * data= "imagem_capturada!";
-        mqtt_service_publish("respira/teste", data, strlen(data), 1, false); */
+        const char * data= "imagem_capturada!";
+        mqtt_service_publish("respira/teste", data, strlen(data), 1, false);
         
-        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 1, false);
+        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 0, false);
 
         esp_ret = camera_service_frame_release(camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao liberar buffer");
             abort();
-        }
+        } */
+        time(&now);
+        channel_ret = camera_mqtt_channel_send(now, true);
+        ESP_LOGI(TAG, "Retorno do canal: %d", channel_ret);
 
         // Delay
         vTaskDelay(intervalo_ms / portTICK_PERIOD_MS);
