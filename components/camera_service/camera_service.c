@@ -27,7 +27,7 @@ static EventGroupHandle_t camera_events;
 /***********************************************
 * Definição de funções privada
 */
-static frame_pixformat_t enum_from_cameralib(frame_pixformat_t f)
+static frame_pixformat_t enum_from_cameralib(pixformat_t f)
 {
     switch (f) {
         case PIXFORMAT_RGB565:    return    FRAME_PIXFORMAT_RGB565;    
@@ -40,7 +40,7 @@ static frame_pixformat_t enum_from_cameralib(frame_pixformat_t f)
         case PIXFORMAT_RGB444:    return    FRAME_PIXFORMAT_RGB444;
         case PIXFORMAT_RGB555:    return    FRAME_PIXFORMAT_RGB555;
         case PIXFORMAT_RAW8:      return    FRAME_PIXFORMAT_RAW8;
-        case FRAME_UNSPECIFIED:   return    FRAME_UNSPECIFIED;
+        default:                  return    FRAME_UNSPECIFIED;
     }
     return FRAME_UNSPECIFIED;
 }
@@ -137,7 +137,13 @@ esp_err_t camera_service_af_init()
 }
 
 esp_err_t camera_service_capture(camera_service_frame_t** out)
-{
+{   
+    if (!out) {
+        ESP_LOGE(TAG, "Capture: endereço nulo");
+        return ESP_ERR_INVALID_ARG;
+    }
+    *out = NULL;
+
     ESP_LOGI(TAG, "Capturando Imagem...");
     camera_fb_t *camera_fb = esp_camera_fb_get();
     if (!camera_fb) {
@@ -160,14 +166,14 @@ esp_err_t camera_service_frame_release(camera_service_frame_t *frame){
 
 const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Data: Handle fb vazio");
-        return ESP_OK;
+        ESP_LOGE(TAG, "Frame Data: Handle fb vazio");
+        return NULL;
     }
 
     uint8_t *pix_buf = ((camera_fb_t *)frame)->buf;
     if (!pix_buf) {
-        ESP_LOGI(TAG, "Frame Data: Ponteiro para dados de pixel nulo");
-        return ESP_OK;
+        ESP_LOGE(TAG, "Frame Data: Ponteiro para dados de pixel nulo");
+        return NULL;
     }
 
     return pix_buf;
@@ -185,10 +191,10 @@ bool camera_service_is_init(){
 frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame){
     if (!frame) {
         ESP_LOGI(TAG, "Frame Format: Handle fb vazio");
-        return ESP_OK;
+        return FRAME_UNSPECIFIED;
     }
 
-    pixformat_t pix_format = enum_from_cameralib(
+    frame_pixformat_t pix_format = enum_from_cameralib(
         ((camera_fb_t*)frame)->format
     );
 
@@ -197,8 +203,8 @@ frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* fram
 
 size_t camera_service_frame_len(const camera_service_frame_t *frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
-        return ESP_OK;
+        ESP_LOGE(TAG, "Frame Len: Handle fb vazio");
+        return 0;
     }
 
     return ((camera_fb_t*)frame)->len;
@@ -206,8 +212,8 @@ size_t camera_service_frame_len(const camera_service_frame_t *frame){
 
 size_t camera_service_frame_width(const camera_service_frame_t *frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
-        return ESP_OK;
+        ESP_LOGE(TAG, "Frame Width: Handle fb vazio");
+        return 0;
     }
 
     return ((camera_fb_t*)frame)->width;
@@ -215,8 +221,8 @@ size_t camera_service_frame_width(const camera_service_frame_t *frame){
 
 size_t camera_service_frame_length(const camera_service_frame_t *frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Len: Handle fb vazio");
-        return ESP_OK;
+        ESP_LOGE(TAG, "Frame Length: Handle fb vazio");
+        return 0;
     }
 
     return ((camera_fb_t*)frame)->height;
