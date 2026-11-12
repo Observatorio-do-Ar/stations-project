@@ -8,7 +8,7 @@ menu "Camera MQTT channel configuration"
 
     config CAMERA_MQTT_CHANNEL_TOPIC_PREFIX
         string "Prefixo do topico de envio de imagem"
-        default "respira/"
+        default "respira"
         help 
             "Prefixo do topico de envio de imagem que será avaliado pelo ACL do broker"
 

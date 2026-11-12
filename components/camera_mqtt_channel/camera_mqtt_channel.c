@@ -80,6 +80,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     camera_pix_frame = camera_service_frame_data(camera_service_frame);
     if (!camera_pix_frame){
         ESP_LOGE(TAG, "Send: Quadro de pixels inválido");
+        camera_service_frame_release(camera_service_frame);
         return IMG_CAPTURE_FAIL;
     }
     ESP_LOGI(TAG, "send: ponteiro para quadro de pixel recebido !");
@@ -114,10 +115,6 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     if (!b_mqtt_connected || mqtt_state != MQTT_SERVICE_STATE_CONNECTED) {
         ESP_LOGE(TAG, "Send: Canal de transporte indisponivel");
         esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
-            abort();
-        }
         return IMG_CHANNEL_UNAVAILABLE;
     }
 
@@ -126,10 +123,6 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     
     if (!b_topic_ok) {
         esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
-            abort();
-        }
         return IMG_TOPIC_ERR;
     }
     
@@ -140,17 +133,9 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Send: Falha na transmissão de imagem");
         esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
-            abort();
-        }
         return IMG_SEND_FAIL;
     } else {
         esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Send: Falha ao liberar o buffer");
-            abort();
-        }
         return IMG_OK;
     }
 }
