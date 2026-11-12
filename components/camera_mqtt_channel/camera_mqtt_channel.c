@@ -9,9 +9,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 #include <time.h>
 
-const char *TAG = "camera_mqtt_service";
+static const char *TAG = "camera_mqtt_service";
 
 /*******************************************************
 * Declaração de função privada
@@ -86,26 +87,22 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     ESP_LOGI(TAG, "send: ponteiro para quadro de pixel recebido !");
 
     camera_pix_len = camera_service_frame_len(camera_service_frame);
-    ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %lu", camera_pix_len);
+    ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %zu", camera_pix_len);
 
     #if CONFIG_CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
         camera_pix_format = camera_service_frame_format(camera_service_frame);
         ESP_LOGI(TAG, "Send: Formato de pixel: %d", camera_pix_format);
 
         camera_pix_width = camera_service_frame_width(camera_service_frame);
-        ESP_LOGI(TAG, "Largura de pixel: %lu", camera_pix_width);
+        ESP_LOGI(TAG, "Largura de pixel: %zu", camera_pix_width);
 
         camera_pix_length = camera_service_frame_length(camera_service_frame);
-        ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
+        ESP_LOGI(TAG, "Comprimento de pixel: %zu", camera_pix_length);
     #endif // CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
 
     if (!cicle_valid) {
         ESP_LOGW(TAG, "Send: Ciclo invalido, descartando imagem...");
         esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Send: alha ao liberar o buffer");
-            abort();
-        }
         return IMG_DISCARDED;
     }
 
