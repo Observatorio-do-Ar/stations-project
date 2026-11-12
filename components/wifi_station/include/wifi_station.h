@@ -33,7 +33,7 @@ esp_err_t wifi_station_init(EventGroupHandle_t event_group);
 * @return
 *   - ESP_OK
 */
-esp_err_t wifi_sta_stop();
+esp_err_t wifi_station_stop();
 
 /**
 * @brief Tenta reestabelecer a conexão
