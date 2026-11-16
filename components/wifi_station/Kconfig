@@ -80,7 +80,19 @@ menu "WiFi STA Configuration"
             help
                 If a disconnect event occurs, automatically attempt to reconnect to
                 the network.
-
+        
+        choice WIFI_STA_PS_MODE
+            prompt "Modo de economia de energia da estação WiFi"
+            default WIFI_STA_PS_MIN_MODE
+            help
+                Selecione o modo de economia de energia
+            config WIFI_STA_PS_MIN_MODE
+                bool "Modo de economia mínima"
+            config WIFI_STA_PS_MAX_MODE
+                bool "Modo de economia máxima"
+            config WIFI_STA_PS_NONE
+                bool "Sem economia de energia"
+        endchoice
     endif
 endmenu
 

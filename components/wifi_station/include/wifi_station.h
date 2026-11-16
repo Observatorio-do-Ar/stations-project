@@ -1,7 +1,9 @@
 #ifndef WIFI_STATION_H
+#define WIFI_STATION_H
 
 #include "esp_err.h"
-#include "freertos/idf_additions.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 
 /**
 * @brief Bits de eventos para eventos WiFi
@@ -24,22 +26,29 @@
 *
 * @return
 *   - ESP_OK
+*   - ESP_ERR_INVALID_ARG
+*   - ESP_ERR_NO_MEM
+*   - ESP_ERR_INVALID_STATE
+*   - Outros: Verifique a tabela de erros em esp_err.h
 */
-esp_err_t wifi_station_init(EventGroupHandle_t event_group);
+esp_err_t wifi_sta_init(EventGroupHandle_t event_group);
 
 /**
 * @brief Desativar WiFi
 *
 * @return
-*   - ESP_OK
+*    - ESP_OK
+*    - ESP_ERR_INVALID_STATE
+*    - Outros: Verifique a tabela de erros em esp_err.h
 */
-esp_err_t wifi_sta_stop();
+esp_err_t wifi_sta_stop(void);
 
 /**
 * @brief Tenta reestabelecer a conexão
 *
 * @return
-*   - ESP_OK
+    - ESP_OK
+    - Outros: os mesmos erros das chamadas de init e stop
 */
-esp_err_t wifi_station_reconnect();
+esp_err_t wifi_sta_reconnect(void);
 #endif //WIFI_STATION_H

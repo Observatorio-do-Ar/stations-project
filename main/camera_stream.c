@@ -20,7 +20,7 @@
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
-static const uint16_t intervalo_ms = 1000;
+static const uint16_t intervalo_ms = 5000;
 
 void app_main(void)
 {
@@ -72,7 +72,7 @@ void app_main(void)
     * Trecho de conexão WiFi
     */
     // Iniciar conexão WiFi em modo estação
-    esp_ret = wifi_station_init(network_event_group);
+    esp_ret = wifi_sta_init(network_event_group);
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Erro (%d): Falha ao iniciar conexão WiFi", esp_ret);
         abort();
