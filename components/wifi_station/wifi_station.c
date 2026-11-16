@@ -459,6 +459,17 @@ esp_err_t wifi_sta_init(EventGroupHandle_t event_group)
         return esp_ret;
     }
 
+    wifi_ps_type_t wifi_ps_mode;
+    #if CONFIG_WIFI_STA_PS_MIN_MODE
+        wifi_ps_mode = WIFI_PS_MIN_MODEM;
+    #elif CONFIG_WIFI_STA_PS_MAX_MODE
+        wifi_ps_mode = WIFI_PS_MAX_MODEM;
+    #elif CONFIG_WIFI_STA_PS_NONE
+        wifi_ps_mode = WIFI_PS_NONE;
+    #endif
+
+    esp_wifi_set_ps(wifi_ps_mode);
+    ESP_LOGI(TAG, "Init: Modo PS: %d", wifi_ps_mode);
     return ESP_OK;
 }
 
