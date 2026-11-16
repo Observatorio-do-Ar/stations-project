@@ -91,7 +91,6 @@ static void on_wifi_event(
             ESP_LOGI(TAG, "SSID: %s", (char*)event_sta_connected->ssid);
             ESP_LOGI(TAG, "Canal: %d", event_sta_connected->channel);
             ESP_LOGI(TAG, "Modo de Auth: %d", event_sta_connected->authmode);
-            ESP_LOGI(TAG, "AID: %d", event_sta_connected->aid);
 
             //Registra função callback para recebimento de dados pelo driver wifi
             wifi_netif_driver_t driver = esp_netif_get_io_driver(s_wifi_netif);
@@ -119,11 +118,14 @@ static void on_wifi_event(
             // Limpa bit que indica conexão WiFi
             xEventGroupClearBits(s_wifi_event_group, WIFI_STA_CONNECTED_BIT);
             xEventGroupClearBits(s_wifi_event_group, WIFI_STA_IPV4_OBTAINED_BIT);
-            ESP_LOGE(TAG, "Wifi em modo estação desconectado do ponto de acesso");
+
+            wifi_event_sta_disconnected_t* event_disconnected = (wifi_event_sta_disconnected_t*) event_data;
+            ESP_LOGW(TAG, "AP desconectada: %s", event_disconnected->ssid);
+            ESP_LOGW(TAG, "Motivo da queda: %" PRIu8, event_disconnected->reason);
 
             #if CONFIG_WIFI_STA_AUTO_RECONNECT
-                ESP_LOGE(TAG, "Tentando reconectar...");
-                wifi_sta_reconnect();
+                ESP_LOGW(TAG, "Tentando reconectar...");
+                esp_wifi_connect();
             #endif //CONFIG_WIFI_STA_AUTO_RECONNECT
 
             break;
@@ -168,6 +170,8 @@ static void on_ip_event(
             ESP_LOGI(TAG, "IP: " IPSTR, IP2STR(&ip_info->ip));
             ESP_LOGI(TAG, "Mascara de Rede: " IPSTR, IP2STR(&ip_info->netmask));
             ESP_LOGI(TAG, "Gateway: " IPSTR, IP2STR(&ip_info->gw));
+            //ESP_LOGI(TAG, "Free heap size: %" PRIu32 , esp_get_free_heap_size());
+            //ESP_LOGI(TAG, "Min free heap size: %" PRIu32 , esp_get_minimum_free_heap_size());
             break;
         
         case IP_EVENT_STA_LOST_IP:

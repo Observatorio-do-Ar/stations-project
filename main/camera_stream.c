@@ -20,7 +20,7 @@
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
-static const uint16_t intervalo_ms = 1000;
+static const uint16_t intervalo_ms = 5000;
 
 void app_main(void)
 {
