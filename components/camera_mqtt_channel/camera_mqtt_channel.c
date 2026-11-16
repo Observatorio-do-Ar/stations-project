@@ -2,17 +2,14 @@
 #include "camera_mqtt_channel.h"
 #include "camera_service.h"
 #include "esp_log.h"
-#include "include/camera_mqtt_channel.h"
 #include "mqtt_service.h"
 #include "sdkconfig.h"
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <stdbool.h>
 #include <time.h>
 
-static const char *TAG = "camera_mqtt_service";
+static const char *TAG = "camera_mqtt_channel";
 
 /*******************************************************
 * Declaração de função privada
@@ -87,6 +84,12 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     ESP_LOGI(TAG, "send: ponteiro para quadro de pixel recebido !");
 
     camera_pix_len = camera_service_frame_len(camera_service_frame);
+    if (camera_pix_len == 0) {
+        ESP_LOGE(TAG, "Send: Quadro vazio");
+        camera_service_frame_release(camera_service_frame);
+        return IMG_CAPTURE_FAIL;
+    }
+    
     ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %zu", camera_pix_len);
 
     #if CONFIG_CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
@@ -102,7 +105,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
 
     if (!cicle_valid) {
         ESP_LOGW(TAG, "Send: Ciclo invalido, descartando imagem...");
-        esp_ret = camera_service_frame_release(camera_service_frame);
+        camera_service_frame_release(camera_service_frame);
         return IMG_DISCARDED;
     }
 
@@ -110,8 +113,8 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     mqtt_service_connection_state_t mqtt_state = mqtt_service_get_state();
 
     if (!b_mqtt_connected || mqtt_state != MQTT_SERVICE_STATE_CONNECTED) {
-        ESP_LOGE(TAG, "Send: Canal de transporte indisponivel");
-        esp_ret = camera_service_frame_release(camera_service_frame);
+        ESP_LOGW(TAG, "Send: Canal de transporte indisponivel");
+        camera_service_frame_release(camera_service_frame);
         return IMG_CHANNEL_UNAVAILABLE;
     }
 
@@ -119,7 +122,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     bool b_topic_ok = make_topic(timestamp, topic, sizeof(topic));
     
     if (!b_topic_ok) {
-        esp_ret = camera_service_frame_release(camera_service_frame);
+        camera_service_frame_release(camera_service_frame);
         return IMG_TOPIC_ERR;
     }
     
@@ -129,10 +132,10 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
    
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Send: Falha na transmissão de imagem");
-        esp_ret = camera_service_frame_release(camera_service_frame);
+        camera_service_frame_release(camera_service_frame);
         return IMG_SEND_FAIL;
     } else {
-        esp_ret = camera_service_frame_release(camera_service_frame);
+        camera_service_frame_release(camera_service_frame);
         return IMG_OK;
     }
 }

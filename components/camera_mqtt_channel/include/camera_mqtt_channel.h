@@ -1,7 +1,8 @@
 #ifndef CAMERA_MQTT_CHANNEL_H
 #define CAMERA_MQTT_CHANNEL_H
 
-#include "time.h"
+#include <time.h>
+#include <stdbool.h>
 
 typedef enum camera_mqtt_channel_result_t{
     IMG_OK = 0,
