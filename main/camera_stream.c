@@ -159,10 +159,10 @@ void app_main(void)
         ESP_LOGI(TAG, "Inicio do Loop");
 
         // Make sure we are still connected
-        if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
+        if (xEventGroupGetBits(network_event_group) & WIFI_STA_CONNECTED_BIT) {
             ESP_LOGI(TAG, "Teste de Conexão: Ainda conectado à rede WiFi");
         } else {
-            ESP_LOGE(TAG, "Teste de Conexão: Conexão Perdida");
+            ESP_LOGW(TAG, "Teste de Conexão: Conexão Perdida");
             abort();
         }
 
