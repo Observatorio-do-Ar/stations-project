@@ -34,7 +34,7 @@ static bool make_topic(
         topic_out_len, 
         "%s/%s/camera/%lld",
         CONFIG_CAMERA_MQTT_CHANNEL_TOPIC_PREFIX,
-        CONFIG_MQTT_CLIENT_ID,
+        CONFIG_CAMERA_MQTT_CHANNEL_CLIENT_ID,
         (long long)timestamp
     );
 
@@ -56,6 +56,11 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     bool b_camera_init = camera_service_is_init();
     if (!b_camera_init) {
         ESP_LOGE(TAG, "send: A camera não foi iniciado");
+        return IMG_INVALID_STATE;
+    }
+
+    if (!cicle_valid) {
+        ESP_LOGW(TAG, "Send: Ciclo invalido");
         return IMG_INVALID_STATE;
     }
     
@@ -103,11 +108,6 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
         ESP_LOGI(TAG, "Comprimento de pixel: %zu", camera_pix_length);
     #endif // CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
 
-    if (!cicle_valid) {
-        ESP_LOGW(TAG, "Send: Ciclo invalido, descartando imagem...");
-        camera_service_frame_release(camera_service_frame);
-        return IMG_DISCARDED;
-    }
 
     bool b_mqtt_connected = mqtt_service_is_connected();
     mqtt_service_connection_state_t mqtt_state = mqtt_service_get_state();
@@ -128,7 +128,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
     
     ESP_LOGI(TAG, "Topico: %s", topic);
 
-    esp_ret = mqtt_service_publish(topic, camera_pix_frame, camera_pix_len, 1, 0);
+    esp_ret = mqtt_service_publish(topic, camera_pix_frame, camera_pix_len, CONFIG_CAMERA_MQTT_CHANNEL_QOS, 0);
    
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Send: Falha na transmissão de imagem");
