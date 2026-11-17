@@ -4,7 +4,8 @@
 #include "esp_camera_af.h"
 #include "esp_err.h"
 #include "esp_log.h"
-#include "freertos/idf_additions.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "sdkconfig.h"
 #include "sensor.h"
 
@@ -42,15 +43,16 @@ static frame_pixformat_t enum_from_cameralib(pixformat_t f)
         case PIXFORMAT_RAW8:      return    FRAME_PIXFORMAT_RAW8;
         default:                  return    FRAME_UNSPECIFIED;
     }
-    return FRAME_UNSPECIFIED;
 }
 
 /***********************************************
 * Definição de funções publicas
 */
 
-esp_err_t camera_service_init()
+esp_err_t camera_service_init(void)
 {   
+    if (camera_service_is_init()) return ESP_OK;
+
     camera_events = xEventGroupCreate();
     if (!camera_events){
         ESP_LOGE(TAG, "Init: Sem memória para grupo de eventos");
@@ -95,6 +97,8 @@ esp_err_t camera_service_init()
     esp_err_t esp_ret = esp_camera_init(&camera_config);
     if (esp_ret != ESP_OK) {
         ESP_LOGE(TAG, "Erro na inicialização do driver da câmera");
+        vEventGroupDelete(camera_events);
+        camera_events = NULL;
         return esp_ret;
     }
     
@@ -107,7 +111,7 @@ esp_err_t camera_service_init()
     return ESP_OK;
 }
 
-esp_err_t camera_service_af_init()
+esp_err_t camera_service_af_init(void)
 {
     sensor_t *img_sensor = esp_camera_sensor_get();
     if (!img_sensor) {
@@ -157,7 +161,7 @@ esp_err_t camera_service_capture(camera_service_frame_t** out)
 
 esp_err_t camera_service_frame_release(camera_service_frame_t *frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Release: Buffer vazio");
+        ESP_LOGE(TAG, "Frame Release: Buffer vazio");
         return ESP_OK;
     }
     esp_camera_fb_return((camera_fb_t*)frame);
@@ -180,9 +184,9 @@ const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
 
 } 
 
-bool camera_service_is_init(){
+bool camera_service_is_init(void){
     if (!camera_events) {
-        ESP_LOGE(TAG, "Grupo de eventos não iniciado");
+        ESP_LOGD(TAG, "Grupo de eventos não iniciado");
         return false;
     }
     return(((xEventGroupGetBits(camera_events) & CAMERA_INIT_BIT) != 0));
@@ -190,7 +194,7 @@ bool camera_service_is_init(){
 
 frame_pixformat_t camera_service_frame_format(const camera_service_frame_t* frame){
     if (!frame) {
-        ESP_LOGI(TAG, "Frame Format: Handle fb vazio");
+        ESP_LOGE(TAG, "Frame Format: Handle fb vazio");
         return FRAME_UNSPECIFIED;
     }
 

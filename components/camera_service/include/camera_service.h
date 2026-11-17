@@ -3,8 +3,7 @@
 
 #include <stddef.h>
 #include <stdbool.h>
-#include "stddef.h"
-#include "stdint.h"
+#include <stdint.h>
 #include "esp_err.h"
 
 typedef enum {
@@ -23,8 +22,8 @@ typedef enum {
 
 typedef struct camera_service_frame camera_service_frame_t;
 
-esp_err_t camera_service_init();
-esp_err_t camera_service_af_init();
+esp_err_t camera_service_init(void);
+esp_err_t camera_service_af_init(void);
 esp_err_t camera_service_capture(camera_service_frame_t** out);
 const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame);
 esp_err_t camera_service_frame_release(camera_service_frame_t *frame);
