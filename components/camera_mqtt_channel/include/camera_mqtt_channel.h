@@ -8,6 +8,7 @@ typedef enum camera_mqtt_channel_result_t{
     IMG_OK = 0,
     IMG_INVALID_STATE,
     IMG_CAPTURE_FAIL,
+    IMG_CAPTURE_INVALID,
     IMG_DISCARDED,
     IMG_CHANNEL_UNAVAILABLE,
     IMG_TOPIC_ERR,

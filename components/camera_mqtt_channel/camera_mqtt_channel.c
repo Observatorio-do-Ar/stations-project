@@ -5,6 +5,7 @@
 #include "mqtt_service.h"
 #include "sdkconfig.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <time.h>
@@ -19,6 +20,8 @@ static bool make_topic(
     char* topic_out, 
     size_t topic_out_len
 );
+
+static bool valid_jpeg(const uint8_t *img, size_t len);
 
 /*******************************************************
 * Definição de função privada
@@ -46,6 +49,13 @@ static bool make_topic(
     return true;
 }
 
+static bool valid_jpeg(const uint8_t *img, size_t len)
+{
+    if (len < 2) return false;
+
+    return img[0] == 0xFF && img[1] == 0xD8; 
+}
+
 /*******************************************************
 * Definição de função publica
 */
@@ -61,7 +71,7 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
 
     if (!cicle_valid) {
         ESP_LOGW(TAG, "Send: Ciclo invalido");
-        return IMG_INVALID_STATE;
+        return IMG_DISCARDED;
     }
     
     camera_service_frame_t* camera_service_frame = NULL;
@@ -94,8 +104,8 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
         camera_service_frame_release(camera_service_frame);
         return IMG_CAPTURE_FAIL;
     }
-    
     ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %zu", camera_pix_len);
+
 
     #if CONFIG_CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
         camera_pix_format = camera_service_frame_format(camera_service_frame);
@@ -108,6 +118,14 @@ camera_mqtt_channel_result_t camera_mqtt_channel_send(time_t timestamp, bool cic
         ESP_LOGI(TAG, "Comprimento de pixel: %zu", camera_pix_length);
     #endif // CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
 
+    if (camera_service_frame_format(camera_service_frame) == FRAME_PIXFORMAT_JPEG) {
+        if (!valid_jpeg(camera_pix_frame, camera_pix_len)) {
+            ESP_LOGE(TAG, "Send: Captura JPEG inválida");
+            camera_service_frame_release(camera_service_frame);
+            return IMG_CAPTURE_INVALID;
+        }
+        ESP_LOGD(TAG, "Send: JPEG válido");
+    }
 
     bool b_mqtt_connected = mqtt_service_is_connected();
     mqtt_service_connection_state_t mqtt_state = mqtt_service_get_state();
