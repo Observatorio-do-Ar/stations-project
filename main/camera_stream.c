@@ -1,8 +1,10 @@
 #include "esp_err.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_types.h"
+#include "esp_system.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 #include "nvs.h"
@@ -14,9 +16,11 @@
 #include "wifi_station.h"
 #include "camera_service.h"
 #include "mqtt_service.h"
+#include <camera_mqtt_channel.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
@@ -140,12 +144,26 @@ void app_main(void)
         }
     #endif
 
-    camera_service_frame_t* camera_service_frame = NULL;
+    /* camera_service_frame_t* camera_service_frame = NULL;
     const uint8_t* camera_pix_frame = NULL;
     frame_pixformat_t camera_pix_format;
     size_t camera_pix_len;
     size_t camera_pix_width;
-    size_t camera_pix_length;
+    size_t camera_pix_length; */
+
+    time_t now;
+    camera_mqtt_channel_result_t channel_ret;
+    
+    uint32_t free_heap = esp_get_free_heap_size();
+    uint32_t min_free_heap = esp_get_minimum_free_heap_size();
+    uint32_t free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
+    uint32_t free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
+
+    ESP_LOGI(TAG, "****************************************************");
+    ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
+    ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
+    ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
+    ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
 
     while (1) 
     {    
@@ -153,15 +171,15 @@ void app_main(void)
         ESP_LOGI(TAG, "Inicio do Loop");
 
         // Make sure we are still connected
-        if (network_event_bits & WIFI_STA_CONNECTED_BIT) {
-            ESP_LOGI(TAG, "Teste de Conexão: ainda conectado à rede WiFi");
+        if (xEventGroupGetBits(network_event_group) & WIFI_STA_CONNECTED_BIT) {
+            ESP_LOGI(TAG, "Teste de Conexão: Ainda conectado à rede WiFi");
         } else {
-            ESP_LOGE(TAG, "Conexão Perdida");
-            abort();
+            ESP_LOGW(TAG, "Teste de Conexão: Conexão Perdida");
+            //abort();
         }
 
 
-        esp_ret = camera_service_capture(&camera_service_frame);
+        /* esp_ret = camera_service_capture(&camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao capturar imagem");
         }
@@ -184,16 +202,30 @@ void app_main(void)
         camera_pix_length = camera_service_frame_length(camera_service_frame);
         ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
 
-        /* const char * data= "imagem_capturada!";
-        mqtt_service_publish("respira/teste", data, strlen(data), 1, false); */
+        const char * data= "imagem_capturada!";
+        mqtt_service_publish("respira/teste", data, strlen(data), 1, false);
         
-        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 1, false);
+        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 0, false);
 
         esp_ret = camera_service_frame_release(camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao liberar buffer");
             abort();
-        }
+        } */
+        time(&now);
+        channel_ret = camera_mqtt_channel_send(now, true);
+        ESP_LOGI(TAG, "Retorno do canal: %d", channel_ret);
+
+        free_heap = esp_get_free_heap_size();
+        min_free_heap = esp_get_minimum_free_heap_size();
+        free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
+        free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
+
+        ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
+        ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
+        ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
+        ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
+
 
         // Delay
         vTaskDelay(intervalo_ms / portTICK_PERIOD_MS);
