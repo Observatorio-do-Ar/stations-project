@@ -1,8 +1,10 @@
 #include "esp_err.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_types.h"
+#include "esp_system.h"
 #include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 #include "nvs.h"
@@ -152,6 +154,16 @@ void app_main(void)
     time_t now;
     camera_mqtt_channel_result_t channel_ret;
     
+    uint32_t free_heap = esp_get_free_heap_size();
+    uint32_t min_free_heap = esp_get_minimum_free_heap_size();
+    uint32_t free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
+    uint32_t free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
+
+    ESP_LOGI(TAG, "****************************************************");
+    ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
+    ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
+    ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
+    ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
 
     while (1) 
     {    
@@ -163,7 +175,7 @@ void app_main(void)
             ESP_LOGI(TAG, "Teste de Conexão: Ainda conectado à rede WiFi");
         } else {
             ESP_LOGW(TAG, "Teste de Conexão: Conexão Perdida");
-            abort();
+            //abort();
         }
 
 
@@ -203,6 +215,17 @@ void app_main(void)
         time(&now);
         channel_ret = camera_mqtt_channel_send(now, true);
         ESP_LOGI(TAG, "Retorno do canal: %d", channel_ret);
+
+        free_heap = esp_get_free_heap_size();
+        min_free_heap = esp_get_minimum_free_heap_size();
+        free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
+        free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
+
+        ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
+        ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
+        ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
+        ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
+
 
         // Delay
         vTaskDelay(intervalo_ms / portTICK_PERIOD_MS);
