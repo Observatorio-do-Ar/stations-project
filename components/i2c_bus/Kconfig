@@ -1,0 +1,9 @@
+menu "I2C BUS Configuration"
+    
+    config I2C_BUS_SDA_PIN
+        int "Pino SDA"
+        range 0 48
+        default 4
+        help 
+            
+endmenu
