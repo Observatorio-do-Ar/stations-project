@@ -9,5 +9,5 @@ idf_component_register(
         camera_service
         mqtt_service
         camera_mqtt_channel
-        i2c_component
+        i2c_bus
 )

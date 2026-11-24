@@ -17,10 +17,8 @@
 #include "camera_service.h"
 #include "mqtt_service.h"
 #include <camera_mqtt_channel.h>
-#include "i2c_component.h"
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 #include <time.h>
 
 static const char *TAG = "camera_stream";
