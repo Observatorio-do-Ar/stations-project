@@ -54,6 +54,11 @@ esp_err_t i2c_bus_init(void){
 esp_err_t i2c_bus_deinit(void){
     esp_err_t esp_ret;
 
+    if (!b_i2c_init) {
+        ESP_LOGW(tag, "Deinit: Barramento I2C não foi iniciado");
+        return ESP_OK;
+    }
+
     esp_ret = i2c_del_master_bus(i2c_bus);
     if (esp_ret != ESP_OK) {
         ESP_LOGE(tag, "Deinit: Falha ao desinicializar barramento");
@@ -65,6 +70,11 @@ esp_err_t i2c_bus_deinit(void){
 
 esp_err_t i2c_bus_get_handle(i2c_master_bus_handle_t *ret_i2c_bus_handle){
     esp_err_t esp_ret;
+
+    if (ret_i2c_bus_handle == NULL) {
+        ESP_LOGE(tag, "Get_Handle: Chamada Nula");
+        return ESP_ERR_INVALID_ARG;
+    }
 
     esp_ret = i2c_master_get_bus_handle(CONFIG_I2C_BUS_PORT, ret_i2c_bus_handle);
     if (esp_ret != ESP_OK) {
