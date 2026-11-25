@@ -19,7 +19,6 @@
 #include <camera_mqtt_channel.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 #include <time.h>
 
 static const char *TAG = "camera_stream";
