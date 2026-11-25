@@ -21,13 +21,13 @@ menu "I2C BUS Configuration"
     config I2C_BUS_SDA_PIN
         int "Pino SDA"
         range 0 48
-        default 4
+        default 21
         help 
             Pino SDA
     
     config I2C_BUS_SCL_PIN
         int "Pino SCL"
-        range 0 48
+        range 0 47
         default 5
         help
             Pino SCL
