@@ -10,6 +10,7 @@ typedef struct sht30_data_t {
 
 esp_err_t sht30_init(void);
 esp_err_t sht30_deinit(void);
-sht30_data_t sht30_read(void);
+esp_err_t sht30_read(sht30_data_t* ret_sht30_data);
+esp_err_t sht30_probe(void);
 
 #endif //SHT30_COMPONENT
