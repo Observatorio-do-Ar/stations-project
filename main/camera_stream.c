@@ -22,10 +22,69 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <time.h>
+#include <inttypes.h>
+#include <string.h>
+#include "esp_timer.h"
+#include "freertos/task.h"
 
 static const char *TAG = "camera_stream";
 static const uint64_t conexao_timeout = 10000;
 static const uint16_t intervalo_ms = 5000;
+
+static void print_heap(const char *quando)
+{
+    ESP_LOGI(TAG, "heap [%s] total=%" PRIu32 " minimo=%" PRIu32
+                  " interna=%" PRIu32 " psram=%" PRIu32 " maior_bloco_interno=%u",
+             quando,
+             (uint32_t)esp_get_free_heap_size(),
+             (uint32_t)esp_get_minimum_free_heap_size(),
+             (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (uint32_t)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
+/* Teste 13: leituras seguidas do SHT30 enquanto o foco automático inicializa.
+ * Troque para 0 para tirar do código de produção. */
+#define TESTE13 0
+#define TESTE14 0   /* 1: continua sem a câmera em vez de abort(); 0: comportamento original */
+#define TESTE13_LIMITE_US 50000   /* leitura lenta: acima de 50 ms */
+
+#if TESTE13
+typedef struct {
+    uint32_t total, ok, nack, crc, timeout, outros, lentas;
+    int64_t  soma_us, max_us;
+} teste13_stats_t;
+
+static teste13_stats_t s_t13;
+static volatile bool   s_t13_parar;
+
+static void teste13_task(void *arg)
+{
+    TaskHandle_t dono = (TaskHandle_t)arg;
+    sht30_data_t d = {0};
+
+    while (!s_t13_parar) {
+        int64_t t0 = esp_timer_get_time();
+        esp_err_t r = sht30_read(&d);
+        int64_t dt = esp_timer_get_time() - t0;
+
+        s_t13.total++;
+        s_t13.soma_us += dt;
+        if (dt > s_t13.max_us) s_t13.max_us = dt;
+        if (dt > TESTE13_LIMITE_US) s_t13.lentas++;
+
+        switch (r) {
+            case ESP_OK:                   s_t13.ok++;      break;
+            case ESP_ERR_INVALID_RESPONSE: s_t13.nack++;    break;
+            case ESP_ERR_INVALID_CRC:      s_t13.crc++;     break;
+            case ESP_ERR_TIMEOUT:          s_t13.timeout++; break;
+            default:                       s_t13.outros++;  break;
+        }
+    }
+    xTaskNotifyGive(dono);
+    vTaskDelete(NULL);
+}
+#endif
 
 void app_main(void)
 {
@@ -129,12 +188,12 @@ void app_main(void)
     /******************************************************************************************
     * Trecho de iniciação do barramento i2c
     */
-    i2c_bus_init();
+    ESP_ERROR_CHECK_WITHOUT_ABORT(i2c_bus_init());
 
     /******************************************************************************************
     * Trecho de iniciação do sht30
     */
-    sht30_init();
+    ESP_ERROR_CHECK_WITHOUT_ABORT(sht30_init());
     sht30_data_t sht30_data = {0};
 
     /******************************************************************************************
@@ -142,16 +201,41 @@ void app_main(void)
     */
     esp_ret = camera_service_init();
     if (esp_ret != ESP_OK) {
-        ESP_LOGE(TAG, "Não foi possivel inicializar o driver da câmera");
+        ESP_LOGE(TAG, "Não foi possivel inicializar o driver da câmera (%s)", esp_err_to_name(esp_ret));
+        #if !TESTE14
         abort();
+        #endif
+    } else {
+        ESP_LOGI(TAG, "Driver de câmera iniciado");
     }
-    ESP_LOGI(TAG, "Driver de câmera iniciado");
     
     #if CONFIG_CAMERA_AF_SUPPORT
+        #if TESTE13
+        s_t13_parar = false;
+        memset(&s_t13, 0, sizeof(s_t13));
+        xTaskCreatePinnedToCore(teste13_task, "teste13", 4096,
+                                xTaskGetCurrentTaskHandle(), 2, NULL, 0);
+        int64_t af_t0 = esp_timer_get_time();
+        #endif
+
         esp_ret = camera_service_af_init();
+
+        #if TESTE13
+        long long af_ms = (esp_timer_get_time() - af_t0) / 1000;
+        s_t13_parar = true;
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2000));
+        ESP_LOGW(TAG, "T13_RESULT foco=%s af_ms=%lld leituras=%" PRIu32 " ok=%" PRIu32
+                      " nack=%" PRIu32 " crc=%" PRIu32 " timeout=%" PRIu32
+                      " outros=%" PRIu32 " lentas=%" PRIu32 " max_us=%lld media_us=%lld",
+                 esp_ret == ESP_OK ? "ok" : "FALHA", af_ms,
+                 s_t13.total, s_t13.ok, s_t13.nack, s_t13.crc, s_t13.timeout,
+                 s_t13.outros, s_t13.lentas, (long long)s_t13.max_us,
+                 s_t13.total ? (long long)(s_t13.soma_us / s_t13.total) : 0LL);
+        #endif
+
         if (esp_ret != ESP_OK) {
             ESP_LOGW(TAG, "Não foi possível iniciar foco automático, erro %d", esp_ret);
-        } else if (esp_ret == ESP_OK) {
+        } else {
             ESP_LOGW(TAG, "Foco automático iniciado");
         }
     #endif
@@ -172,16 +256,7 @@ void app_main(void)
     /******************************************************************************************
     * Trecho de LOG do heap
     */
-    uint32_t free_heap = esp_get_free_heap_size();
-    uint32_t min_free_heap = esp_get_minimum_free_heap_size();
-    uint32_t free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
-    uint32_t free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
-
-    ESP_LOGI(TAG, "****************************************************");
-    ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
-    ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
-    ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
-    ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
+    print_heap("antes do laço");
     
     /******************************************************************************************
     * Loop principal
@@ -200,7 +275,11 @@ void app_main(void)
         }
 
         esp_ret = sht30_read(&sht30_data);
-        ESP_LOGI(TAG,"Temperatura: %.2f  Umidade: %.2f",  sht30_data.sht30_temp, sht30_data.sht30_hum);
+        if (esp_ret != ESP_OK) {
+            ESP_LOGW(TAG, "SHT30: leitura falhou: %s", esp_err_to_name(esp_ret));
+        } else{
+            ESP_LOGI(TAG,"Temperatura: %.2f  Umidade: %.2f",  sht30_data.sht30_temp, sht30_data.sht30_hum);
+        }
         /* esp_ret = camera_service_capture(&camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao capturar imagem");
@@ -238,15 +317,7 @@ void app_main(void)
         channel_ret = camera_mqtt_channel_send(now, true);
         ESP_LOGI(TAG, "Retorno do canal: %d", channel_ret);
 
-        free_heap = esp_get_free_heap_size();
-        min_free_heap = esp_get_minimum_free_heap_size();
-        free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
-        free_spiram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL );
-
-        ESP_LOGI(TAG, "free heap: %" PRIu32, free_heap);
-        ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
-        ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
-        ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
+        print_heap("ciclo");
 
 
         // Delay

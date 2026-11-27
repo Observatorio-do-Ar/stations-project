@@ -11,4 +11,5 @@ idf_component_register(
         camera_mqtt_channel
         i2c_bus
         sht30_component
+        esp_timer
 )
