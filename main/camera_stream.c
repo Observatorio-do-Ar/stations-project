@@ -17,6 +17,8 @@
 #include "camera_service.h"
 #include "mqtt_service.h"
 #include <camera_mqtt_channel.h>
+#include "i2c_bus.h"
+#include "sht30_component.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <time.h>
@@ -125,6 +127,17 @@ void app_main(void)
     //ESP_LOGI(TAG, "Estado do cliente MQTT: %d", mqtt_service_get_state());
 
     /******************************************************************************************
+    * Trecho de iniciação do barramento i2c
+    */
+    i2c_bus_init();
+
+    /******************************************************************************************
+    * Trecho de iniciação do sht30
+    */
+    sht30_init();
+    sht30_data_t sht30_data = {0};
+
+    /******************************************************************************************
     * Trecho de iniciação do driver da câmera
     */
     esp_ret = camera_service_init();
@@ -149,10 +162,16 @@ void app_main(void)
     size_t camera_pix_len;
     size_t camera_pix_width;
     size_t camera_pix_length; */
-
+    
+    /******************************************************************************************
+    * Variáveis de envio do canal da câmera
+    */
     time_t now;
     camera_mqtt_channel_result_t channel_ret;
-    
+
+    /******************************************************************************************
+    * Trecho de LOG do heap
+    */
     uint32_t free_heap = esp_get_free_heap_size();
     uint32_t min_free_heap = esp_get_minimum_free_heap_size();
     uint32_t free_internal = heap_caps_get_free_size(MALLOC_CAP_SPIRAM );
@@ -163,7 +182,10 @@ void app_main(void)
     ESP_LOGI(TAG, "min free heap: %" PRIu32, min_free_heap);
     ESP_LOGI(TAG, "free internal heap: %" PRIu32, free_internal);
     ESP_LOGI(TAG, "free spiram heap: %" PRIu32, free_spiram);
-
+    
+    /******************************************************************************************
+    * Loop principal
+    */
     while (1) 
     {    
         ESP_LOGI(TAG, "****************************************************");
@@ -177,7 +199,8 @@ void app_main(void)
             //abort();
         }
 
-
+        esp_ret = sht30_read(&sht30_data);
+        ESP_LOGI(TAG,"Temperatura: %.2f  Umidade: %.2f",  sht30_data.sht30_temp, sht30_data.sht30_hum);
         /* esp_ret = camera_service_capture(&camera_service_frame);
         if (esp_ret != ESP_OK) {
             ESP_LOGE(TAG, "Falha ao capturar imagem");
