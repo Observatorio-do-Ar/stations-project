@@ -7,7 +7,6 @@
 #include "soc/clk_tree_defs.h"
 #include "soc/gpio_num.h"
 #include <stdint.h>
-#include <stdbool.h>
 
 // Variaveis estáticas de 
 static const char* tag = "i2c_bus";

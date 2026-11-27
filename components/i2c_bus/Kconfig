@@ -27,8 +27,8 @@ menu "I2C BUS Configuration"
     
     config I2C_BUS_SCL_PIN
         int "Pino SCL"
-        range 0 47
-        default 5
+        range 0 48
+        default 47
         help
             Pino SCL
     
