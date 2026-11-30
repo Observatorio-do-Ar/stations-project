@@ -14,7 +14,7 @@ menu "Monitoring MQTT channel configuration"
 
     config MONITORING_MQTT_CHANNEL_QOS
         int "Seleção de QOS para envio de imagem"
-        default 0
+        default 1
         range 0 2
         help 
             Selecione o nível de QOS para o envio de payload

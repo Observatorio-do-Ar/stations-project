@@ -8,6 +8,7 @@ typedef enum monitoring_mqtt_channel_result_t{
     MONITORING_INVALID_ARG,
     MONITORING_CHANNEL_UNAVAILABLE,
     MONITORING_TOPIC_ERR,
+    MONITORING_NOT_CONFIRMED,
     MONITORING_SEND_FAIL
 } monitoring_mqtt_channel_result_t;
 
