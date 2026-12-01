@@ -1,4 +1,4 @@
-#include "include/monitoring_mqtt_channel.h"
+#include "monitoring_mqtt_channel.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
@@ -7,13 +7,12 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
 
-static const char *tag = "sht30_mqtt_channel";
+
+static const char *tag = "monitoring_mqtt_channel";
 static const char *MONITORING_TOPIC_SUFFIX = "monitoring";
 static const uint8_t qos_level = CONFIG_MONITORING_MQTT_CHANNEL_QOS;
+static const uint32_t wait_ack_timeout_ms = CONFIG_MONITORING_MQTT_CHANNEL_CONFIRM_TIMEOUT_MS;
 
 _Static_assert(
     CONFIG_MONITORING_MQTT_CHANNEL_QOS >= 1,
@@ -40,8 +39,8 @@ static bool make_topic(
         topic_out, 
         topic_out_len, 
         "%s/%s/%s",
-        CONFIG_CAMERA_MQTT_CHANNEL_TOPIC_PREFIX,
-        CONFIG_CAMERA_MQTT_CHANNEL_CLIENT_ID,
+        CONFIG_MONITORING_MQTT_CHANNEL_TOPIC_PREFIX,
+        CONFIG_MONITORING_MQTT_CHANNEL_CLIENT_ID,
         MONITORING_TOPIC_SUFFIX
     );
 
@@ -70,13 +69,28 @@ monitoring_mqtt_channel_result_t  monitoring_mqtt_channel_send(const char* paylo
         return MONITORING_TOPIC_ERR;
     }
 
-    esp_err_t esp_ret = mqtt_service_publish(
+    int msg_id = -1;
+    esp_err_t esp_ret = mqtt_service_publish_tracked(
         topic, 
         payload, 
         payload_len, 
         qos_level, 
-        0
+        false, 
+        &msg_id
     );
+
+    if (esp_ret != ESP_OK) {
+        if (esp_ret == ESP_ERR_INVALID_STATE) return MONITORING_CHANNEL_UNAVAILABLE;
+        
+        ESP_LOGE(tag, 
+            "monitoring_send: Falha no publish: %s", 
+            esp_err_to_name(esp_ret)
+        );
+        return MONITORING_SEND_FAIL;
+    }
+    
+    esp_ret = mqtt_service_wait_ack(msg_id, wait_ack_timeout_ms);
+
 
     switch (esp_ret) {
         case ESP_OK:
