@@ -34,7 +34,25 @@ menu "MQTT Service Configuration"
             string "Identificação de cliente"
             default "estacao_laai"
             help
-                Identificação do cliente para verificação de ACL 
+                Identificação do cliente para verificação de ACL
+        
+        config MQTT_SERVICE_ACK_RING_LIST_LEN
+            int "Tamanho da lista circular de ACKs (Ring List)"
+            range 1 256
+            default 16
+            help
+                Define a quantidade máxima de IDs de mensagens recentes
+                armazenados no histórico circular de ACKs.
+
+        config MQTT_SERVICE_ACK_POLL_MS
+            int "Tamanho da lista circular de ACKs (Ring List)"
+            range 1 1000
+            default 30
+            help
+                Intervalo, em milissegundos, entre as consultas da lista de
+                ACKs feitas por mqtt_service_wait_ack. Precisa valer pelo
+                menos 1 tick do FreeRTOS (10 ms com o tick padrão de 100 Hz),
+                senão o build falha no _Static_assert.
     endif
             
 endmenu

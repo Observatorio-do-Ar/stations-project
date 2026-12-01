@@ -27,6 +27,20 @@ esp_err_t mqtt_service_publish(
     bool data_retain
 );
 
+esp_err_t mqtt_service_publish_tracked(
+    const char* topic,
+    const void* data,
+    size_t data_len,
+    uint8_t data_qos,
+    bool data_retain,
+    int* ret_msg_id
+);
+
+esp_err_t mqtt_service_wait_ack(
+    int msg_id, 
+    uint32_t timeout_ms
+);
+
 /* To-do: Definir quando precisar de envio não bloqueante
  esp_err_t mqtt_service_enqueue(
     const char* topic,
