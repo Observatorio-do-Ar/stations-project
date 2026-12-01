@@ -7,6 +7,7 @@
 #include "mqtt_client.h"
 #include "sdkconfig.h"
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,8 +16,25 @@
 #define MQTT_SUBSCRIBED_BIT BIT1
 
 static const char *TAG = "mqtt_service";
+
 extern const uint8_t server_cert_crt_start[] asm("_binary_ca_respira_crt_start");
 extern const uint8_t server_cert_crt_end[] asm("_binary_ca_respira_crt_end");
+
+_Static_assert(
+    pdMS_TO_TICKS(CONFIG_MQTT_SERVICE_ACK_POLL_MS) >= 1, 
+    "O valor de polling convertido em ticks deve ser maior que 1"
+);
+
+#ifdef CONFIG_MQTT_SERVICE_ACK_RING_LIST_LEN
+    enum { ACK_RING_LIST_LEN = CONFIG_MQTT_SERVICE_ACK_RING_LIST_LEN };
+#else
+    enum { ACK_RING_LIST_LEN = 16 }; 
+#endif
+
+enum { ACK_POLL_MS = CONFIG_MQTT_SERVICE_ACK_POLL_MS };
+static int ack_ring_list[ACK_RING_LIST_LEN] = {0};
+static size_t ack_ring_list_head = 0;
+static portMUX_TYPE ack_ring_spinlock = portMUX_INITIALIZER_UNLOCKED;
 
 static esp_mqtt_client_handle_t mqtt_client = NULL;
 static EventGroupHandle_t mqtt_events;
@@ -30,6 +48,18 @@ static void on_mqtt_event(
     int32_t event_id,
     void *event_data
 );
+
+static esp_err_t publish_internal(
+    const char* topic,
+    const void* data,
+    size_t data_len,
+    uint8_t data_qos,
+    bool data_retain,
+    int* ret_msg_id
+);
+
+static void ack_ring_push(int msg_id);
+static bool ack_ring_take(int msg_id);
 
 static mqtt_service_connection_state_t enum_from_mqtt_lib();
 
@@ -100,6 +130,7 @@ static void on_mqtt_event(
             break;
         
         case MQTT_EVENT_PUBLISHED:
+            ack_ring_push(mqtt_event_data->msg_id);
             ESP_LOGI(
                 TAG, 
                 "Evento Published: msg_id (%d)",
@@ -171,6 +202,78 @@ static void on_mqtt_event(
         case MQTT_USER_EVENT: break;
     }
     return;
+}
+
+static esp_err_t publish_internal(
+    const char* topic,
+    const void* data,
+    size_t data_len,
+    uint8_t data_qos,
+    bool data_retain,
+    int* ret_msg_id
+)
+{
+    if (data_len == 0 || data_len > INT_MAX) {
+        ESP_LOGE(TAG, "Publish: Tamanho invalido de payload");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (topic == NULL || data == NULL || data_qos >2) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    
+    bool b_connected = mqtt_service_is_connected();
+    if (!mqtt_client || !b_connected) {
+        ESP_LOGE(TAG, "Publish: Cliente MQTT não iniciado ou desconectado");
+        return ESP_ERR_INVALID_STATE;
+    }
+    
+    int msg_id;
+    msg_id = esp_mqtt_client_publish(
+        mqtt_client,
+        topic, 
+        (const char *) data, 
+        data_len,
+        data_qos,
+        data_retain
+    );
+
+    if (msg_id >=0) {
+        if (ret_msg_id != NULL) {
+            *ret_msg_id = msg_id;
+        }
+        return ESP_OK;
+    } else if (msg_id == -2) {
+        return ESP_ERR_NO_MEM;
+    } else {
+        return ESP_FAIL;
+    }
+}
+
+static void ack_ring_push(int msg_id)
+{
+    portENTER_CRITICAL(&ack_ring_spinlock);
+        ack_ring_list[ack_ring_list_head] = msg_id;
+        ack_ring_list_head = (ack_ring_list_head + 1) % ACK_RING_LIST_LEN;
+    portEXIT_CRITICAL(&ack_ring_spinlock);
+}
+
+static bool ack_ring_take(int msg_id)
+{
+    if (msg_id <= 0) return false;
+    
+    bool b_take = false;
+
+    portENTER_CRITICAL(&ack_ring_spinlock);
+        for (int idx = 0; idx < ACK_RING_LIST_LEN; idx++) {
+            if (ack_ring_list[idx] == msg_id) {
+                b_take = true;
+                ack_ring_list[idx] = 0;
+                break;
+            }
+        }
+    portEXIT_CRITICAL(&ack_ring_spinlock);
+    return b_take;
 }
 
 static mqtt_service_connection_state_t enum_from_mqtt_lib(void)
@@ -286,36 +389,54 @@ esp_err_t mqtt_service_publish(
     bool data_retain
 )
 {
-    if (data_len == 0 || data_len > INT_MAX) {
-        ESP_LOGE(TAG, "Publish: Tamanho invalido de payload");
+    return publish_internal(topic, data, data_len, data_qos, data_retain, NULL);
+}
+
+esp_err_t mqtt_service_publish_tracked(
+    const char* topic,
+    const void* data,
+    size_t data_len,
+    uint8_t data_qos,
+    bool data_retain,
+    int* ret_msg_id
+)
+{   
+    if (ret_msg_id == NULL) { return ESP_ERR_INVALID_ARG; }
+    *ret_msg_id = -1;
+    if (data_qos == 0)      { return ESP_ERR_INVALID_ARG; }
+
+    return publish_internal(topic, data, data_len, data_qos, data_retain, ret_msg_id);
+}
+
+esp_err_t mqtt_service_wait_ack(
+    int msg_id, 
+    uint32_t timeout_ms
+)
+{
+    if (msg_id <= 0) {
         return ESP_ERR_INVALID_ARG;
     }
 
-    if (topic == NULL || data == NULL || data_qos >2) {
-        return ESP_ERR_INVALID_ARG;
-    }
-    
-    bool b_connected = mqtt_service_is_connected();
-    if (!mqtt_client || !b_connected) {
-        ESP_LOGE(TAG, "Publish: Cliente MQTT não iniciado ou desconectado");
-        return ESP_ERR_INVALID_STATE;
-    }
-    
-    int msg_id;
-    msg_id = esp_mqtt_client_publish(
-        mqtt_client,
-        topic, 
-        (const char *) data, 
-        data_len,
-        data_qos,
-        data_retain
-    );
+    bool b_ack;
 
-    if (msg_id >=0) {
-        return ESP_OK;
-    } else if (msg_id == -2) {
-        return ESP_ERR_NO_MEM;
-    } else {
-        return ESP_FAIL;
+    TickType_t start = xTaskGetTickCount();
+    TickType_t timeout_ticks = pdMS_TO_TICKS(timeout_ms);
+    TickType_t poll_ticks = pdMS_TO_TICKS(ACK_POLL_MS);
+    TickType_t elapsed;
+    TickType_t remaining;
+
+    while (true) {
+        b_ack = ack_ring_take(msg_id);
+        if (b_ack) return ESP_OK;
+
+        if (!mqtt_service_is_connected()) return ESP_ERR_INVALID_STATE;
+
+        elapsed = xTaskGetTickCount() - start;
+        if (elapsed >= timeout_ticks) break;
+
+        remaining = timeout_ticks - elapsed;
+        vTaskDelay(remaining < poll_ticks ? remaining : poll_ticks);
     }
+
+    return ESP_ERR_TIMEOUT;
 }
