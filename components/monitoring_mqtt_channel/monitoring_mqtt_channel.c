@@ -28,7 +28,7 @@ static bool make_topic(
 );
 
 /*******************************************************
-* Definição de função publica
+* Definição de função privada
 */
 static bool make_topic(
     char* topic_out, 
