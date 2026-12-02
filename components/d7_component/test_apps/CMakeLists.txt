@@ -4,4 +4,4 @@ set(EXTRA_COMPONENT_DIRS "../..")
 set(COMPONENTS main)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(test_monitoring_channel)
+project(test_d7_component)
