@@ -1,0 +1,25 @@
+menu "PMS D7 Configuration"
+
+    config D7_UART_BUS_PORT
+        int "Porta UART do sensor de PM"
+        range 1 2
+        default 1
+        help
+            Número da porta UART usada pelo sensor. A UART0 é o console
+            e por isso não é permitida.
+
+    config D7_UART_TX
+        int "Pino TX do ESP32 (liga no RXD do sensor)"
+        range 0 48
+        default 42
+        help
+            GPIO usado como TX da UART. Liga no pino RXD do sensor.
+
+    config D7_UART_RX
+        int "Pino RX do ESP32 (liga no TXD do sensor)"
+        range 0 48
+        default 41
+        help
+            GPIO usado como RX da UART. Liga no pino TXD do sensor.
+
+endmenu

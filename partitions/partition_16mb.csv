@@ -15,9 +15,9 @@ coredump,           data,               coredump,   ,           0xFFFF,
 #part-table + part-table-ota = 8 + 8 =   16kb
 #otadata =                               8kb
 #nvs =                                   12kb
-#factory =                               1M
-#ota_0 =                                 1M
-#ota_1 =                                 1M
+#factory =                               3M
+#ota_0 =                                 3M
+#ota_1 =                                 3M
 #coredump=                               64kb
 
 
