@@ -1,0 +1,38 @@
+[0;32mI (688) esp_psram: SPI SRAM memory test OK[0m
+[0;32mI (696) cpu_start: GPIO 44 and 43 are used as console UART I/O pins[0m
+[0;32mI (697) cpu_start: Pro cpu start user code[0m
+[0;32mI (697) cpu_start: cpu freq: 160000000 Hz[0m
+[0;32mI (701) app_init: Application information:[0m
+[0;32mI (706) app_init: Project name:     json_serializer_test_app[0m
+[0;32mI (712) app_init: App version:      0.1[0m
+[0;32mI (717) app_init: Compile time:     Dec  3 2026 17:51:03[0m
+[0;32mI (723) app_init: ELF file SHA256:  64cedc98e...[0m
+[0;32mI (728) app_init: ESP-IDF:          v6.1[0m
+[0;32mI (733) efuse_init: Min chip rev:     v0.0[0m
+[0;32mI (738) efuse_init: Max chip rev:     v0.99 [0m
+[0;32mI (742) efuse_init: Chip rev:         v0.2[0m
+[0;32mI (747) heap_init: Initializing. RAM available for dynamic allocation:[0m
+[0;32mI (755) heap_init: At 3FC96270 len 000534A0 (333 KiB): RAM[0m
+[0;32mI (761) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM[0m
+[0;32mI (767) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM[0m
+[0;32mI (773) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM[0m
+[0;32mI (779) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator[0m
+[0;32mI (787) spi_flash: detected chip: boya[0m
+[0;32mI (791) spi_flash: flash io: dio[0m
+[0;32mI (795) sleep_gpio: Configure to isolate all GPIO pins in sleep state[0m
+[0;32mI (802) sleep_gpio: Enable automatic switching of GPIO sleep configuration[0m
+[0;32mI (810) main_task: Started on CPU0[0m
+[0;32mI (810) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations[0m
+[0;32mI (820) main_task: Calling app_main()[0m
+[0;32mI (830) js_test: [PASS] JS1 payload completo | retorno ESP_OK, igual ao esperado sim, 643 caracteres[0m
+[0;32mI (840) js_test: [PASS] JS2 sensores ausentes | sem SHT30 ok, sem PM ok, nenhum ok[0m
+[0;32mI (850) js_test: [PASS] JS3 estados da câmera | absent ok, error ok, ok ok, estado inválido sai como error ok[0m
+[0;32mI (860) js_test: [PASS] JS4 RSSI | ausente ok, zero ok, mínimo ok[0m
+[0;32mI (870) js_test: [PASS] JS5 números do SHT30 | 10 de 10 casos corretos[0m
+[0;32mI (870) js_test: [PASS] JS6 versão do firmware | normal ok, 32 caracteres ok, NULL recusado com saída vazia ok[0m
+[0;32mI (880) js_test: [PASS] JS7 instante | 5 de 5 casos corretos, sizeof(time_t) = 8[0m
+[0;32mI (1090) js_test: [PASS] JS8 buffer pequeno | tamanhos 1 a 643: 0 com falha; tamanho 644 (exato com terminador): ok[0m
+[0;32mI (1090) js_test: [PASS] JS9 argumentos inválidos | entrada NULL ok, buffer NULL ok, tamanho 0 ok, out_len NULL aceito ok, tudo NULL ok[0m
+[0;32mI (1100) js_test: [PASS] JS10 pior caso de tamanho | retorno ESP_OK, 764 caracteres (limite 800)[0m
+[0;32mI (1110) js_test: JSON_SERIALIZER_TEST_RESULT: pass=10 fail=0[0m
+[0;32mI (1120) main_task: Returned from app_main()[0m
