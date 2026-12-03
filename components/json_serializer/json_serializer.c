@@ -7,15 +7,32 @@
 #include <inttypes.h>
 #include <time.h>
 
+
+/******************************************************************
+* Struct de controle de escrita de payload.
+* buf -> onde o payload é escrito
+* buf_cap -> capacidade máxima do quanto pode ser escrito
+* len_written -> quanto já foi escrito no buffer
+* write-failed -> flag de falha na escrita
+*/
 typedef struct {
     char *buf;
     size_t buf_cap; //Capacidade total do buffer = JS_MONITORING_MAX_LEN + 1 (\0)
-    size_t len_written; //O quanto foi escrito até agora
-    bool write_failed; //Identificador de erro entre os appends
+    size_t len_written;
+    bool write_failed; 
 } buf_info;
 
+/******************************************************************
+* Declaração de funções privadas
+*/
+
+// Escreve com vsnprintf num buffer do chamador.
 static bool append_to_buf(buf_info* b_info, const char* fmt , ...)
     __attribute__((format(printf, 2, 3)));
+
+/******************************************************************
+* Definição de funções privadas
+*/
 
 static bool append_to_buf(buf_info* b_info, const char* fmt , ...)
 {
@@ -54,11 +71,7 @@ static bool append_to_buf(buf_info* b_info, const char* fmt , ...)
     
 }
 
-
-static bool write_heap(
-    buf_info* b_info, 
-    const js_heap_t heap
-)
+static bool write_heap( buf_info* b_info, const js_heap_t heap)
 {
     bool b_append_ok = append_to_buf(b_info,
         "{\"total\":%" PRIu32 ",\"free\":%" PRIu32 ",\"min_free\":%" PRIu32 ",\"largest_free_block\":%" PRIu32 "}", 
@@ -239,4 +252,69 @@ static bool write_camera(
     }
  
     return b_write_ret;
+}
+
+esp_err_t js_monitoring_serialize(
+    const js_monitoring_t *in,
+    char *buf,
+    size_t buf_size,
+    size_t *out_len
+)
+{
+    if (out_len != NULL) {
+        *out_len = 0;
+    }
+    if (buf != NULL && buf_size > 0) {
+        buf[0] = '\0';
+    }
+ 
+    if (in == NULL || buf == NULL || buf_size == 0 || in->fw_version == NULL) {
+        //esp_logx
+        return ESP_ERR_INVALID_ARG;
+    }
+ 
+    buf_info b_info = {
+        .buf = buf,
+        .buf_cap = buf_size,
+        .len_written = 0,
+        .write_failed = false
+    };
+ 
+    bool b_write_ret;
+ 
+    b_write_ret = append_to_buf(&b_info, "{");
+    b_write_ret = write_timestamp(&b_info, in->timestamp_s);
+    b_write_ret = append_to_buf(&b_info, ",\"fw_version\":\"%s\"", in->fw_version);
+    b_write_ret = append_to_buf(&b_info,
+        ",\"mac\":\"%02X:%02X:%02X:%02X:%02X:%02X\"",
+        in->mac[0], in->mac[1], in->mac[2],
+        in->mac[3], in->mac[4], in->mac[5]
+    );
+    b_write_ret = append_to_buf(&b_info,
+        ",\"integral\":%d",
+        (in->sht30.present && in->pm.present) ? 1 : 0
+    );
+    b_write_ret = write_sht30(&b_info, &in->sht30);
+    b_write_ret = write_pm(&b_info, &in->pm);
+    b_write_ret = write_memory(&b_info, in);
+    b_write_ret = append_to_buf(&b_info, ",\"uptime_s\":%" PRIu32, in->uptime_s);
+ 
+    if (in->rssi_present) {
+        b_write_ret = append_to_buf(&b_info, ",\"rssi_dbm\":%" PRId16, in->rssi_dbm);
+    } else {
+        b_write_ret = append_to_buf(&b_info, ",\"rssi_dbm\":null");
+    }
+ 
+    b_write_ret = write_camera(&b_info, &in->camera);
+    b_write_ret = append_to_buf(&b_info, "}");
+ 
+    if (!b_write_ret) {
+        //esp_logx
+        return ESP_ERR_INVALID_SIZE;
+    }
+ 
+    if (out_len != NULL) {
+        *out_len = b_info.len_written;
+    }
+    return ESP_OK;
 }
