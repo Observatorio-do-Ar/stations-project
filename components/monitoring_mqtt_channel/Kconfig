@@ -1,0 +1,35 @@
+menu "Monitoring MQTT channel configuration"
+
+    config MONITORING_MQTT_CHANNEL_CLIENT_ID
+        string "Client ID para montar tópico"
+        default MQTT_CLIENT_ID
+        help
+            Identificador do cliente MQTT para montar o tópico de envio da imagem 
+
+    config MONITORING_MQTT_CHANNEL_TOPIC_PREFIX
+        string "Prefixo do topico de envio de payload"
+        default "respira"
+        help 
+            Prefixo do topico de envio de payload que será avaliado pelo ACL do broker
+
+    config MONITORING_MQTT_CHANNEL_QOS
+        int "Seleção de QOS para envio de imagem"
+        default 1
+        range 0 2
+        help 
+            Selecione o nível de QOS para o envio de payload
+
+    config MONITORING_MQTT_CHANNEL_CONFIRM_TIMEOUT_MS
+        int "Prazo de confirmação do envio (ms)"
+        default 5000
+        range 100 30000
+        help
+            Tempo máximo, em milissegundos, que o envio do payload de
+            monitoramento espera a confirmação (PUBACK) do broker.
+            Esgotado o prazo, o envio devolve MONITORING_NOT_CONFIRMED e a
+            camada de cima deve guardar o payload. Um prazo longo atrasa os
+            comandos remotos quando o broker está conectado e não confirma.
+            Um prazo curto gera mais não confirmações falsas, que viram
+            duplicatas.
+
+endmenu

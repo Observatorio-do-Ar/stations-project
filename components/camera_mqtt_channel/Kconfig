@@ -1,0 +1,28 @@
+menu "Camera MQTT channel configuration"
+
+    config CAMERA_MQTT_CHANNEL_FRAME_PROPERTIES
+        bool "Habilitar ESP_LOGX ao enviar"
+        default y
+        help 
+            Habilitar ESP_LOGX na função de envio para verificar propriedades da imagem
+
+    config CAMERA_MQTT_CHANNEL_CLIENT_ID
+        string "Client ID para montar tópico"
+        default MQTT_CLIENT_ID
+        help
+            Identificador do cliente MQTT para montar o tópico de envio da imagem 
+
+    config CAMERA_MQTT_CHANNEL_TOPIC_PREFIX
+        string "Prefixo do topico de envio de imagem"
+        default "respira"
+        help 
+            Prefixo do topico de envio de imagem que será avaliado pelo ACL do broker
+
+    config CAMERA_MQTT_CHANNEL_QOS
+        int "Seleção de QOS para envio de imagem"
+        default 0
+        range 0 2
+        help 
+            Selecione o nível de QOS para o envio de imagem
+
+endmenu

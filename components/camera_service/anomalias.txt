@@ -1,0 +1,7 @@
+Anomalia: AF em modo AUTO
+
+Falhava com: RGB565, QVGA, fb_count = 1, CAMERA_GRAB_WHEN_EMPTY. O erro era ESP_FAIL, sem a linha AF firmware init failed.
+Funciona com: JPEG, QVGA, fb_count = 2, CAMERA_GRAB_LATEST.
+Causa: desconhecida. Três variáveis mudaram juntas.
+Suspeita: o ponto de falha era o ov5640_af_set_mode(AUTO), que espera o ACK por 2000 ms fixos.
+Pendente: ler o corpo do esp_camera_af_init, e mudar uma variável por vez se um dia precisar de outro formato.

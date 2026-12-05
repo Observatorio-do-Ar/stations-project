@@ -1,0 +1,24 @@
+# ESP-IDF Partition Table
+# Name,             Type,               Subtype,    Offset,     Size,       Flags
+bootloader,         bootloader,         ota,        ,           0x8000,
+part-table-ota,     partition_table,    ota,        ,           0x1000,
+otadata,            data,               ota,        ,           0x2000, 
+nvs,                data,               nvs,        ,           0x3000,
+factory,            app,                factory,    ,           3M,   
+ota_0,              app,                ota_0,      ,           3M,
+ota_1,              app,                ota_1,      ,           3M,
+coredump,           data,               coredump,   ,           0xFFFF,   
+
+#Memória Total = 16Mb
+
+#bootloader + bootloader-ota = 32 + 32 = 64kb
+#part-table + part-table-ota = 8 + 8 =   16kb
+#otadata =                               8kb
+#nvs =                                   12kb
+#factory =                               3M
+#ota_0 =                                 3M
+#ota_1 =                                 3M
+#coredump=                               64kb
+
+
+

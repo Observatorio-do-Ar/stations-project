@@ -1,0 +1,35 @@
+menu "I2C BUS Configuration"
+    
+    config I2C_BUS_PORT
+        int "Porta I2C"
+        range 0 1
+        default 0
+        help 
+            Porta I2C
+
+    config I2C_BUS_GLITCH_IGN_CNT
+        int "Contador de proteção"
+        range 0 10
+        default 7
+        help 
+            Contador de negligência de interferencias no barramento
+
+    config I2C_BUS_INTERNAL_PULLUP
+        bool "Resistor Pullup interno do ESP32"
+        default n
+
+    config I2C_BUS_SDA_PIN
+        int "Pino SDA"
+        range 0 48
+        default 21
+        help 
+            Pino SDA
+    
+    config I2C_BUS_SCL_PIN
+        int "Pino SCL"
+        range 0 48
+        default 47
+        help
+            Pino SCL
+    
+endmenu
