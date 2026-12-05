@@ -1,4 +1,4 @@
-menu "Clock Syncronization Configuration"
+menu "Clock synchronization Configuration"
 
     depends on LWIP_ENABLE
 
@@ -11,16 +11,16 @@ menu "Clock Syncronization Configuration"
         o desvio do clock. Usado para medir a idade
         máxima de confiança do timestamp.
     
-    config CLOCK_SYNC_ERROR_TOLERANCE
+    config CLOCK_SYNC_ERROR_TOLERANCE_MS
     int "Atraso tolerado pela aplicação (ms)"
     range 1000 60000 
     default 30000
     help
         Erro de tempo em milissegundos que a aplicação
-        pode tolerar. Usado junto ao drift de cloc para 
+        pode tolerar. Usado junto ao drift de clock para 
         medir a idade máxima de confiança do timestamp.
 
-    config CLOCK_SYNC_UPDATE_DELAY
+    config CLOCK_SYNC_UPDATE_DELAY_MS
         int "Intervalo de requisição de ressincronização (ms)"
         range 15000 4294967295
         default LWIP_SNTP_UPDATE_DELAY

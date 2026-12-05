@@ -13,13 +13,27 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/time.h>
-
+#include <time.h>
 
 static const char* tag = "clock_sync";
+
+#define MAX_TOLERANCE_MS ((int64_t)CONFIG_CLOCK_SYNC_ERROR_TOLERANCE_MS)
+#define CLOCK_DRIFT_PPM ((int64_t)CONFIG_CLOCK_SYNC_CLK_DRIFT)
+#define MAX_SYNC_AGE_S (MAX_TOLERANCE_MS * 1000LL / CLOCK_DRIFT_PPM)
+
+_Static_assert(
+    MAX_SYNC_AGE_S > (CONFIG_CLOCK_SYNC_UPDATE_DELAY_MS/1000LL),
+    "O período de ressincronização precisa ser menor que a idade máxima de confiança"
+);
 
 _Static_assert(
     CONFIG_LWIP_SNTP_MAX_SERVERS >= 1,
     "A sincronização do relógio exige pelo menos um servidor SNTP"
+);
+
+_Static_assert(
+    sizeof(time_t) >= 8, 
+    "O tipo de dado time_t deve ocupar pelo menos 8 bytes"
 );
 
 /***********************************************
@@ -40,11 +54,17 @@ static const char *ntp_servers[] ={
 };
 static const size_t server_count = sizeof(ntp_servers) / sizeof(ntp_servers[0]);
 
-static portMUX_TYPE clock_syn_lock = portMUX_INITIALIZER_UNLOCKED;
-static int64_t last_time_synced = 0;
-static bool b_clock_sync_trusted = false;
-
-static bool b_clock_sync_init = false;
+static struct{
+    portMUX_TYPE clock_syn_lock;
+    int64_t last_time_synced;
+    bool b_clock_synced;
+    bool b_clock_sync_init;
+} clock_sync_internal = {
+    .clock_syn_lock = portMUX_INITIALIZER_UNLOCKED,
+    .last_time_synced = 0,
+    .b_clock_synced = false,    
+    .b_clock_sync_init = false
+};
 
 /***********************************************
 * Declaração de funções privadas
@@ -76,10 +96,10 @@ static void sntp_event_handler(
 {
     const esp_netif_sntp_time_sync_t *sntp_sync = (const esp_netif_sntp_time_sync_t *)event_data;
     if (sntp_sync != NULL) {
-        portENTER_CRITICAL(&clock_syn_lock);
-            last_time_synced = sntp_sync->tv.tv_sec;
-            b_clock_sync_trusted = true;
-        portEXIT_CRITICAL(&clock_syn_lock);
+        portENTER_CRITICAL(&(clock_sync_internal.clock_syn_lock));
+            clock_sync_internal.last_time_synced = sntp_sync->tv.tv_sec;
+            clock_sync_internal.b_clock_synced = true;
+        portEXIT_CRITICAL(&(clock_sync_internal.clock_syn_lock));
 
         ESP_LOGI(tag, "SNTP sincronizado: %lld.%06ld (epoch UTC)",
                  (long long)sntp_sync->tv.tv_sec, (long)sntp_sync->tv.tv_usec);
@@ -103,7 +123,7 @@ static void sntp_ip_event_handler(
 */
 esp_err_t clock_sync_init(void)
 {
-    if (b_clock_sync_init) return ESP_OK;
+    if (clock_sync_internal.b_clock_sync_init) return ESP_OK;
 
     /*
     * Verifica se o loop padrão já foi criado ou então inicia.
@@ -124,7 +144,7 @@ esp_err_t clock_sync_init(void)
         sntp_config.servers[idx] = ntp_servers[idx];
     }
     
-    sntp_set_sync_interval(CONFIG_CLOCK_SYNC_UPDATE_DELAY);
+    sntp_set_sync_interval(CONFIG_CLOCK_SYNC_UPDATE_DELAY_MS);
 
     /*Cria serviço SNTP*/
     esp_ret = esp_netif_sntp_init(&sntp_config);
@@ -165,8 +185,37 @@ esp_err_t clock_sync_init(void)
         esp_netif_sntp_start();
     }
 
-    b_clock_sync_init = true;
+    clock_sync_internal.b_clock_sync_init = true;
     return esp_ret;
 }
 
-esp_err_t clock_sync_get_time_ref(clock_sync_s *time_ref_out);
+esp_err_t clock_sync_get_time_ref(clock_sync_s *time_ref_out)
+{
+    if (time_ref_out == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    time_ref_out->timestamp_current = 0;
+    time_ref_out->timestamp_last_synced = 0;
+    time_ref_out->b_clock_trusted = false;
+    
+    if (!clock_sync_internal.b_clock_sync_init) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+
+    bool b_synced = false;
+    portENTER_CRITICAL(&(clock_sync_internal.clock_syn_lock));
+        time_ref_out->timestamp_last_synced = clock_sync_internal.last_time_synced;
+        b_synced = clock_sync_internal.b_clock_synced;
+    portEXIT_CRITICAL(&(clock_sync_internal.clock_syn_lock));
+
+    time_ref_out->timestamp_current = time(NULL);
+    int64_t last_sync_age = time_ref_out->timestamp_current - time_ref_out->timestamp_last_synced;
+
+    if (last_sync_age <= MAX_SYNC_AGE_S && b_synced) {
+        time_ref_out->b_clock_trusted = true;
+    }
+
+    return ESP_OK;
+}
