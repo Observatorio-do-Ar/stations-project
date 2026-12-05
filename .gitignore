@@ -1,11 +1,13 @@
 # Sistema de build CMake e Ninja
 build/
+compile_commands.json
 CMakeCache.txt
 CMakeFiles/
 
 # Sistema de configuração Kconfig
 sdkconfig.old
 sdkconfig
+sdkconfig.defaults.local
 
 # IDF Component Manager
 managed_components/
