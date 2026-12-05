@@ -1,0 +1,45 @@
+menu "Clock Syncronization Configuration"
+
+    depends on LWIP_ENABLE
+
+    config CLOCK_SYNC_CLK_DRIFT
+    int "Valor de desvio do clock (ppm)"
+    range 1 20
+    default 10
+    help
+        Valor em ppm (partes por milhão) representando
+        o desvio do clock. Usado para medir a idade
+        máxima de confiança do timestamp.
+    
+    config CLOCK_SYNC_ERROR_TOLERANCE
+    int "Atraso tolerado pela aplicação (ms)"
+    range 1000 60000 
+    default 30000
+    help
+        Erro de tempo em milissegundos que a aplicação
+        pode tolerar. Usado junto ao drift de cloc para 
+        medir a idade máxima de confiança do timestamp.
+
+    config CLOCK_SYNC_UPDATE_DELAY
+        int "Intervalo de requisição de ressincronização (ms)"
+        range 15000 4294967295
+        default LWIP_SNTP_UPDATE_DELAY
+
+    config CLOCK_SYNC_PRIMARY_NTP_SERVER
+        string "Servidor NTP primário"
+        default "pool.ntp.br"
+        depends on LWIP_SNTP_MAX_SERVERS >=1
+
+    config CLOCK_SYNC_SECUNDARY_NTP_SERVER
+        string "Servidor NTP secundário"
+        default "a.st1.ntp.br"
+        depends on LWIP_SNTP_MAX_SERVERS >=2
+
+    config CLOCK_SYNC_TERTIARY_NTP_SERVER
+        string "Servidor NTP terciário"
+        default "br.pool.ntp.org"
+        depends on LWIP_SNTP_MAX_SERVERS >=3
+
+    
+
+endmenu

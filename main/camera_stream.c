@@ -16,6 +16,7 @@
 #include "wifi_station.h"
 #include "camera_service.h"
 #include "mqtt_service.h"
+#include "clock_sync.h"
 #include <camera_mqtt_channel.h>
 #include "i2c_bus.h"
 #include "sht30_component.h"
@@ -131,6 +132,11 @@ void app_main(void)
         ESP_LOGE(TAG, "Erro (%d): Falha ao inicializar pilha de rede", esp_ret);
         abort();
     }
+
+    /******************************************************************************************
+    * Trecho de inicialização do relógio
+    */
+    ESP_ERROR_CHECK_WITHOUT_ABORT(clock_sync_init());
 
     /******************************************************************************************
     * Trecho de conexão WiFi
