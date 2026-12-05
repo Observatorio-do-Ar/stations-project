@@ -13,4 +13,6 @@ idf_component_register(
         sht30_component
         esp_timer
         clock_sync
+        json_serializer
+        d7_component
 )
