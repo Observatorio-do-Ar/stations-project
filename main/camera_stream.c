@@ -16,6 +16,7 @@
 #include "wifi_station.h"
 #include "camera_service.h"
 #include "mqtt_service.h"
+#include "clock_sync.h"
 #include <camera_mqtt_channel.h>
 #include "i2c_bus.h"
 #include "sht30_component.h"
@@ -133,6 +134,20 @@ void app_main(void)
     }
 
     /******************************************************************************************
+    * Trecho de inicialização do relógio
+    */
+    ESP_ERROR_CHECK_WITHOUT_ABORT(clock_sync_init());
+
+    /******************************************************************************************
+    * Variáveis do relógio
+    */
+    clock_sync_s clock = {0};
+    clock_sync_get_time_ref(&clock);
+    ESP_LOGI(TAG, "Timestamp antes de conexão WiFi:");
+    ESP_LOGI(TAG, "Tempo: %" PRId64 " Confiança: %s",
+        clock.timestamp_current, clock.b_clock_trusted ? "true" : "false"
+    );
+    /******************************************************************************************
     * Trecho de conexão WiFi
     */
     // Iniciar conexão WiFi em modo estação
@@ -239,20 +254,7 @@ void app_main(void)
             ESP_LOGW(TAG, "Foco automático iniciado");
         }
     #endif
-
-    /* camera_service_frame_t* camera_service_frame = NULL;
-    const uint8_t* camera_pix_frame = NULL;
-    frame_pixformat_t camera_pix_format;
-    size_t camera_pix_len;
-    size_t camera_pix_width;
-    size_t camera_pix_length; */
     
-    /******************************************************************************************
-    * Variáveis de envio do canal da câmera
-    */
-    time_t now;
-    camera_mqtt_channel_result_t channel_ret;
-
     /******************************************************************************************
     * Trecho de LOG do heap
     */
@@ -274,47 +276,20 @@ void app_main(void)
             //abort();
         }
 
+        clock_sync_get_time_ref(&clock);
+        ESP_LOGI(TAG, "Timestamp dentro do ciclo:");
+        ESP_LOGI(TAG, "Tempo: %" PRId64 " Confiança: %s",
+         clock.timestamp_current, clock.b_clock_trusted ? "true" : "false"
+        );
+
         esp_ret = sht30_read(&sht30_data);
         if (esp_ret != ESP_OK) {
             ESP_LOGW(TAG, "SHT30: leitura falhou: %s", esp_err_to_name(esp_ret));
         } else{
             ESP_LOGI(TAG,"Temperatura: %.2f  Umidade: %.2f",  sht30_data.sht30_temp, sht30_data.sht30_hum);
         }
-        /* esp_ret = camera_service_capture(&camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Falha ao capturar imagem");
-        }
-
-        camera_pix_frame = camera_service_frame_data(camera_service_frame);
-        if (camera_pix_frame)
-        {
-            ESP_LOGI(TAG, "Ponteiro para quadro de pixel recebido !");
-        }
         
-        camera_pix_format = camera_service_frame_format(camera_service_frame);
-        ESP_LOGI(TAG, "Formato de pixel: %d", camera_pix_format);
-
-        camera_pix_len = camera_service_frame_len(camera_service_frame);
-        ESP_LOGI(TAG, "Bytes ocupados pelo pixel: %lu", camera_pix_len);
-
-        camera_pix_width = camera_service_frame_width(camera_service_frame);
-        ESP_LOGI(TAG, "Largura de pixel: %lu", camera_pix_width);
-
-        camera_pix_length = camera_service_frame_length(camera_service_frame);
-        ESP_LOGI(TAG, "Comprimento de pixel: %lu", camera_pix_length);
-
-        const char * data= "imagem_capturada!";
-        mqtt_service_publish("respira/teste", data, strlen(data), 1, false);
-        
-        mqtt_service_publish("respira/camera", camera_pix_frame, camera_pix_len, 0, false);
-
-        esp_ret = camera_service_frame_release(camera_service_frame);
-        if (esp_ret != ESP_OK) {
-            ESP_LOGE(TAG, "Falha ao liberar buffer");
-            abort();
-        } */
-        time(&now);
-        channel_ret = camera_mqtt_channel_send(now, true);
+        esp_err_t channel_ret = camera_mqtt_channel_send(clock.timestamp_current, clock.b_clock_trusted);
         ESP_LOGI(TAG, "Retorno do canal: %d", channel_ret);
 
         print_heap("ciclo");

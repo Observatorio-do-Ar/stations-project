@@ -12,4 +12,5 @@ idf_component_register(
         i2c_bus
         sht30_component
         esp_timer
+        clock_sync
 )
