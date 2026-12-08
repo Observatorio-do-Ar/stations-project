@@ -1,7 +1,6 @@
-#include <stdio.h>
 #include "commands_mqtt_channel.h"
 
-void func(void)
+bool command_mqtt_channel_recv(command_t *cmd)
 {
-
+    return false;
 }

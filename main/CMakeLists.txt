@@ -15,4 +15,7 @@ idf_component_register(
         clock_sync
         json_serializer
         d7_component
+        nvm_service
+        log_mqtt_channel
+        commands_mqtt_channel
 )
