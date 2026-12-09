@@ -18,4 +18,5 @@ idf_component_register(
         nvm_service
         log_mqtt_channel
         commands_mqtt_channel
+        orchestrator
 )
