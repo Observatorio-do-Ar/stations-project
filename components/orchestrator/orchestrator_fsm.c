@@ -1,19 +1,16 @@
 #include "orchestrator_fsm.h"
+#include <stddef.h>
 
-static bool is_link_next(void);        
-static bool is_command_next(void);     
-static bool is_cycle_next(void);       
-static bool is_retransmission_next(void);
-
-states_t decide_next_state(void)
+states_t orchestrator_fsm_decide_state(const orchestrator_fsm_conditions_t* conditions)
 {
-    if (is_link_next()) return LINK_RESTORATION;
-    
-    else if (is_command_next()) return COMMAND_PROCESSING;
-    
-    else if (is_cycle_next()) return MONITORING_CYCLE;
+    if (conditions == NULL) {
+        return IDLE;
+    }
 
-    else if (is_retransmission_next()) return PAYLOAD_RETRANSMISSION;
+    if (conditions->link_restored_pending)   return LINK_RESTORATION;
+    if (conditions->command_pending)         return COMMAND_PROCESSING;
+    if (conditions->cycle_due)               return MONITORING_CYCLE;
+    if (conditions->retransmission_possible) return PAYLOAD_RETRANSMISSION;
     
     return IDLE;
 }
