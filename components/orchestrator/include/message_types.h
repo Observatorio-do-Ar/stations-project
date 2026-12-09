@@ -13,10 +13,11 @@ typedef struct {
     union {
         command_t command;
         struct {
-            int64_t instant;
-            bool trusted;
-            bool restored;
-        } wifi_station;
+            int64_t instant_link_down;
+            int64_t instant_link_up;
+            bool instant_link_down_trusted;
+            bool instant_link_up_trusted;
+        } link_restablished;
     } data;
 }  message_data_t;
 
