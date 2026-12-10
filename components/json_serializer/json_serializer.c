@@ -1,4 +1,6 @@
 #include "json_serializer.h"
+#include "esp_err.h"
+#include "esp_log.h"
 #include <stddef.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -7,6 +9,8 @@
 #include <inttypes.h>
 #include <time.h>
 
+
+const char* tag = "json_serializer";
 
 /******************************************************************
 * Struct de controle de escrita de payload.
@@ -316,5 +320,18 @@ esp_err_t js_monitoring_serialize(
     if (out_len != NULL) {
         *out_len = b_info.len_written;
     }
+    return ESP_OK;
+}
+
+/* STUB criad */
+esp_err_t js_log_serialize(
+    const js_log_t *in,
+    char *buf,
+    size_t buf_size,
+    size_t *out_len
+)
+{   
+    *out_len = 0; buf[0] = '\0';
+    ESP_LOGI(tag, "{stub}: log serializado");
     return ESP_OK;
 }
