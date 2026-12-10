@@ -3,7 +3,7 @@
 #include <stdbool.h>
 
 typedef enum {
-    LINK_RESTORATION = 0, 
+    LINK_NOTIFY = 0, 
     COMMAND_PROCESSING, 
     MONITORING_CYCLE, 
     PAYLOAD_RETRANSMISSION, 

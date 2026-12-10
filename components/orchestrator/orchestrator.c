@@ -16,6 +16,13 @@ static orchestrator_fsm_conditions_t orchestrator_current_conditions = {0};
 static const size_t orchestrator_queue_size = 10;
 static QueueHandle_t orchestrator_queue = NULL;
 
+/* Os dados dessa struct devem ser copiados
+*  para a variável message_data_t msg_recvd
+*  dentro do handler de eventos de link para 
+*  impedir condições corrida entre o event_loop
+*  e task do orquestrador
+*  TLDR: Condição de corrida.
+*/
 static struct {
     int64_t instant_link_up;
     int64_t instant_link_down;
@@ -25,9 +32,26 @@ static struct {
     bool loss_pending;
 } link_handler_internal = {0};
 
-static BaseType_t message_recv(message_data_t* msg_out, int64_t msg_timeout_us);
-static void message_handler(message_data_t* msg_in);
-static void state_handler(states_t current_state);
+/* Essa struct recebe os dados copiados do msg_recvd
+*  na função orchestrator_message_handler
+*  a partir variável message_data_t msg_recvd
+*  dentro do handler de mensagens recebidas.
+*  A primeira vista são dados redundantes,
+*  mas link_notify garant eque o estado leia 
+*  os instantes certos ao ser tratado
+*  em caso de troca na prioridade de estados.
+*  TLDR: desacoplamento de prioridade de estado
+*/
+static struct {
+    int64_t instant_link_up;
+    int64_t instant_link_down;
+    bool b_instant_link_up_trusted;
+    bool b_instant_link_down_trusted;
+} link_notify = {0};
+
+static BaseType_t orchestrator_recv(message_data_t* msg_out, int64_t msg_timeout_us);
+static void orchestrator_message_handler(message_data_t* msg_in);
+static void orchestrator_state_handler(states_t current_state);
 
 static void orchestrator_link_event_handler(
     void *arg,
@@ -36,18 +60,19 @@ static void orchestrator_link_event_handler(
     void *event_data
 );
 
-/* falta definir se isso aqui vai ser necessário
-    agora que percebi que não tem MQTT_EVENTS no
-    loop principal 
+/* 
+* falta definir se isso aqui vai ser necessário
+*  agora que percebi que não tem MQTT_EVENTS no loop principal 
 static void orchestrator_channel_event_handler(
     void *arg,
     esp_event_base_t event_base,
     int32_t event_id,
     void *event_data
-); */
+); 
+*/
 
 
-static BaseType_t message_recv(message_data_t* msg_out, int64_t msg_timeout_us)
+static BaseType_t orchestrator_recv(message_data_t* msg_out, int64_t msg_timeout_us)
 {   
     if (msg_out == NULL) { return pdFALSE; }
     
@@ -58,25 +83,29 @@ static BaseType_t message_recv(message_data_t* msg_out, int64_t msg_timeout_us)
     );
 }
 
-static void message_handler(message_data_t* msg_in)
+static void orchestrator_message_handler(message_data_t* msg_in)
 {
     switch (msg_in->e_msg_source) {
-        case SOURCE_COMMAND_CHANNEL:{
-            orchestrator_current_conditions.command_pending =  true;
+        case SOURCE_LINK: {
+            link_notify.instant_link_up = msg_in->data.link_restablished.instant_link_up;
+            link_notify.instant_link_down = msg_in->data.link_restablished.instant_link_down;
+            link_notify.b_instant_link_up_trusted = msg_in->data.link_restablished.instant_link_up_trusted;
+            link_notify.b_instant_link_down_trusted = msg_in->data.link_restablished.instant_link_down_trusted;
+            orchestrator_current_conditions.link_restored_pending = true;
             break;
         }
-        case SOURCE_LINK: {
-            orchestrator_current_conditions.link_restored_pending = true;
+        case SOURCE_COMMAND_CHANNEL:{
+            orchestrator_current_conditions.command_pending =  true;
             break;
         }
 
     }
 }
 
-static void state_handler(states_t current_state)
+static void orchestrator_state_handler(states_t current_state)
 {
     switch (current_state) {
-        case LINK_RESTORATION:{
+        case LINK_NOTIFY:{
             // Falta rotina
             orchestrator_current_conditions.link_restored_pending = false;
             break;
@@ -120,15 +149,15 @@ void orchestrator_task(void* pv_parameters)
                 orchestrator_current_conditions.cycle_due = true;
             }
 
-            if (message_recv(&msg_recvd, time_left_to_cycle_us)) 
+            if (orchestrator_recv(&msg_recvd, time_left_to_cycle_us)) 
             {
-                message_handler(&msg_recvd);
+                orchestrator_message_handler(&msg_recvd);
             }
 
             current_state = orchestrator_fsm_decide_state(&orchestrator_current_conditions);
         }
 
-        state_handler(current_state);
+        orchestrator_state_handler(current_state);
 
         if (current_state == MONITORING_CYCLE) {
             monitoring_cycle_due_us = esp_timer_get_time() + CYCLE_INTERVAL_US;
@@ -194,7 +223,7 @@ static void orchestrator_link_event_handler(
     }
 }
 
-static void orchestrator_channel_event_handler(
+/* static void orchestrator_channel_event_handler(
     void *arg,
     esp_event_base_t event_base,
     int32_t event_id,
@@ -211,7 +240,7 @@ static void orchestrator_channel_event_handler(
             break;
         }
     }
-}
+} */
 
 void orchestrator_init(void)
 {
