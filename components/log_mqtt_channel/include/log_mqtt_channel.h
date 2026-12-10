@@ -7,7 +7,17 @@
 
 // ESTADO ATUAL: STUB
 
+typedef enum log_mqtt_channel_result_t{
+   LOG_OK = 0,
+   LOG_INVALID_ARG,
+   LOG_CHANNEL_UNAVAILABLE,
+   LOG_TOPIC_ERR,
+   LOG_NOT_CONFIRMED,
+   LOG_SEND_FAIL
+} log_mqtt_channel_result_t;
+
+
 bool log_mqtt_channel_available(void);
-esp_err_t log_mqtt_channel_send(const uint8_t *buf, size_t len); 
+log_mqtt_channel_result_t log_mqtt_channel_send(const char *buf, size_t len); 
 
 #endif //LOG_MQTT_CHANNEL

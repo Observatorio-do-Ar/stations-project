@@ -13,6 +13,14 @@ enum {JS_MONITORING_MAX_LEN = 800};
 /* Tamanho de buffer que sempre basta: o payload mais o terminador. */
 enum {JS_MONITORING_BUF_SIZE = (JS_MONITORING_MAX_LEN + 1)};
 
+/* Tamanho máximo, em caracteres e sem o terminador, de um payload de
+ * registro. O pior caso (todos os campos no valor máximo e a versão com
+ * 32 caracteres) fica abaixo disso.*/
+enum {JS_LOG_MAX_LEN  = 256};
+
+/* Tamanho de buffer que sempre basta: o payload mais o terminador. */
+enum {JS_LOG_BUF_SIZE = (JS_LOG_MAX_LEN + 1)};
+
 /* Máximo de caracteres da versão do firmware */
 enum {JS_FW_VERSION_MAX_LEN  = 32};
 
