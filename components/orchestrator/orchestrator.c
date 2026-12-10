@@ -1,19 +1,108 @@
 #include "esp_timer.h"
+#include "esp_event.h"
+#include "mqtt_client.h"
 #include "freertos/FreeRTOS.h"
+#include "clock_sync.h"
 #include "orchestrator.h"
 #include "include/orchestrator_fsm.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
 #include "message_types.h"
 #include <stdint.h>
 
 #define CYCLE_INTERVAL_US ((int64_t) 2 * 60 * 1000000) 
 
-static orchestrator_fsm_conditions_t system_current_conditions = {0};
+static orchestrator_fsm_conditions_t orchestrator_current_conditions = {0};
+static const size_t orchestrator_queue_size = 10;
+static QueueHandle_t orchestrator_queue = NULL;
 
-static bool message_recv(message_data_t* msg_out, int64_t msg_timeout);
-static void message_handler(message_data_t* msg_out);
+static struct {
+    int64_t instant_link_up;
+    int64_t instant_link_down;
+
+    bool b_instant_link_up_trusted;
+    bool b_instant_link_down_trusted;
+    bool loss_pending;
+} link_handler_internal = {0};
+
+static BaseType_t message_recv(message_data_t* msg_out, int64_t msg_timeout_us);
+static void message_handler(message_data_t* msg_in);
 static void state_handler(states_t current_state);
 
+static void orchestrator_link_event_handler(
+    void *arg,
+    esp_event_base_t event_base,
+    int32_t event_id,
+    void *event_data
+);
 
+/* falta definir se isso aqui vai ser necessário
+    agora que percebi que não tem MQTT_EVENTS no
+    loop principal 
+static void orchestrator_channel_event_handler(
+    void *arg,
+    esp_event_base_t event_base,
+    int32_t event_id,
+    void *event_data
+); */
+
+
+static BaseType_t message_recv(message_data_t* msg_out, int64_t msg_timeout_us)
+{   
+    if (msg_out == NULL) { return pdFALSE; }
+    
+    return xQueueReceive(
+        orchestrator_queue, 
+        msg_out,
+        pdMS_TO_TICKS((msg_timeout_us / 1000)) 
+    );
+}
+
+static void message_handler(message_data_t* msg_in)
+{
+    switch (msg_in->e_msg_source) {
+        case SOURCE_COMMAND_CHANNEL:{
+            orchestrator_current_conditions.command_pending =  true;
+            break;
+        }
+        case SOURCE_LINK: {
+            orchestrator_current_conditions.link_restored_pending = true;
+            break;
+        }
+
+    }
+}
+
+static void state_handler(states_t current_state)
+{
+    switch (current_state) {
+        case LINK_RESTORATION:{
+            // Falta rotina
+            orchestrator_current_conditions.link_restored_pending = false;
+            break;
+        }
+
+        case COMMAND_PROCESSING:{
+            // Falta rotina
+            orchestrator_current_conditions.command_pending = false;
+            break;
+        }
+
+        case MONITORING_CYCLE:{
+            // Falta rotina
+            orchestrator_current_conditions.cycle_due = false;
+            break;
+        }
+
+        case PAYLOAD_RETRANSMISSION:{
+            // Falta rotina
+            orchestrator_current_conditions.retransmission_possible = false;
+            break;
+        }
+
+        default: break;
+    }
+}
 
 
 void orchestrator_task(void* pv_parameters)
@@ -26,14 +115,17 @@ void orchestrator_task(void* pv_parameters)
     while (1) {
         if (current_state == IDLE) {
             time_left_to_cycle_us = monitoring_cycle_due_us - esp_timer_get_time();
-            if (time_left_to_cycle_us <= 0) {time_left_to_cycle_us = 0; }
+            if (time_left_to_cycle_us <= 0) {
+                time_left_to_cycle_us = 0;
+                orchestrator_current_conditions.cycle_due = true;
+            }
 
             if (message_recv(&msg_recvd, time_left_to_cycle_us)) 
             {
                 message_handler(&msg_recvd);
             }
 
-            current_state = orchestrator_fsm_decide_state();
+            current_state = orchestrator_fsm_decide_state(&orchestrator_current_conditions);
         }
 
         state_handler(current_state);
@@ -44,4 +136,112 @@ void orchestrator_task(void* pv_parameters)
 
         current_state = IDLE;
     }
+}
+
+static void orchestrator_link_event_handler(
+    void *arg,
+    esp_event_base_t event_base,
+    int32_t event_id,
+    void *event_data
+)
+{
+    clock_sync_s clock_data;
+    switch (event_id) 
+    {
+        case IP_EVENT_STA_GOT_IP:{
+            if (!link_handler_internal.loss_pending) { break; }
+
+
+            esp_err_t esp_ret = clock_sync_get_time_ref(&(clock_data));
+            if (esp_ret == ESP_OK) {
+                link_handler_internal.instant_link_up = clock_data.timestamp_current;
+                link_handler_internal.b_instant_link_up_trusted = clock_data.b_clock_trusted;
+            } else {
+                link_handler_internal.instant_link_up = -1;
+                link_handler_internal.b_instant_link_up_trusted = false;
+            }
+
+            message_data_t link_data = {
+                .e_msg_source = SOURCE_LINK,
+                .data = {
+                    .link_restablished = {
+                        .instant_link_up = link_handler_internal.instant_link_up,
+                        .instant_link_down = link_handler_internal.instant_link_down,
+                        .instant_link_up_trusted = link_handler_internal.b_instant_link_up_trusted,
+                        .instant_link_down_trusted = link_handler_internal.b_instant_link_down_trusted
+                    }
+                }
+            };
+
+            xQueueSend(orchestrator_queue, &link_data, 0);
+            link_handler_internal.loss_pending = false;
+            break;
+        }
+
+        case WIFI_EVENT_STA_DISCONNECTED:{
+            esp_err_t esp_ret = clock_sync_get_time_ref(&(clock_data));
+            if (esp_ret == ESP_OK) {
+                link_handler_internal.instant_link_down = clock_data.timestamp_current;
+                link_handler_internal.b_instant_link_down_trusted = clock_data.b_clock_trusted;
+            } else {
+                link_handler_internal.instant_link_down = -1;
+                link_handler_internal.b_instant_link_down_trusted = false;
+            }
+
+            link_handler_internal.loss_pending = true;
+            break;
+        }
+    }
+}
+
+static void orchestrator_channel_event_handler(
+    void *arg,
+    esp_event_base_t event_base,
+    int32_t event_id,
+    void *event_data
+)
+{
+    switch (event_id) {
+        case MQTT_EVENT_CONNECTED:{
+            // Falta tratamento (uma setar variável?)
+            break;
+        }
+        case MQTT_EVENT_DISCONNECTED:{
+            // Falta tratamento (uma setar variável?)
+            break;
+        }
+    }
+}
+
+void orchestrator_init(void)
+{
+    orchestrator_queue = xQueueCreate(
+        orchestrator_queue_size, 
+        sizeof(message_data_t)
+    );
+    // falta verificação
+
+    esp_event_handler_register(
+        WIFI_EVENT,
+        WIFI_EVENT_STA_DISCONNECTED,
+        orchestrator_link_event_handler,
+        NULL
+    );
+    // falta verificação
+    esp_event_handler_register(
+        IP_EVENT,
+        IP_EVENT_STA_GOT_IP,
+        orchestrator_link_event_handler,
+        NULL
+    );
+    // falta verificação
+    
+    /* Verificar o que fazer. O componente MQTT cria um evento loop privado
+    esp_event_handler_register(
+        MQTT_EVENTS, << Esse símbolo só é acessível dentro de mqtt_clients.c
+        MQTT_EVENT_CONNECTED,
+        orchestrator_channel_event_handler,
+        NULL
+    ); */
+
 }

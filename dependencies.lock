@@ -41,6 +41,6 @@ direct_dependencies:
 - espressif/esp32-camera
 - espressif/mqtt
 - idf
-manifest_hash: 3d88727dd264312dfa99df6e6fbd11a7d43b22ef61caae6bc2a1bc987d224903
+manifest_hash: 879f933cbddb8e1ec5b08d0f90e09b672b69511c8cb5e3fd5d709fbd9ce3919d
 target: esp32s3
 version: 3.0.0

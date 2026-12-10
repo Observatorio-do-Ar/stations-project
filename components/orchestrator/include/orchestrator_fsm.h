@@ -1,5 +1,6 @@
 #ifndef ORCHESTRATOR_FSM_H
 #define ORCHESTRATOR_FSM_H
+#include <stdbool.h>
 
 typedef enum {
     LINK_RESTORATION = 0, 

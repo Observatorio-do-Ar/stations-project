@@ -1,7 +1,11 @@
 idf_component_register(
     SRCS "orchestrator_fsm.c" "orchestrator.c"
     INCLUDE_DIRS "include"
-    REQUIRES 
+    REQUIRES
+        esp_netif
+        esp_wifi
+        mqtt
+        esp_event 
         esp_timer
         wifi_station
         commands_mqtt_channel

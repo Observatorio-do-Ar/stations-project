@@ -2,10 +2,12 @@
 #define MESSAGE_TYPES_H
 #include "commands_mqtt_channel.h"
 #include <stdint.h>
+#include <stdbool.h>
+
 
 typedef enum {
-    SOURCE_WIFI_STATION,
-    SOURCE_COMMAND_MQTT_CHANNEL,
+    SOURCE_LINK,
+    SOURCE_COMMAND_CHANNEL,
 } e_message_source_t;
 
 typedef struct {
