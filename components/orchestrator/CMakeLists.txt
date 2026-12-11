@@ -11,6 +11,7 @@ idf_component_register(
         commands_mqtt_channel
         monitoring_mqtt_channel
         log_mqtt_channel
+        json_serializer
         clock_sync
         nvm_service
 )

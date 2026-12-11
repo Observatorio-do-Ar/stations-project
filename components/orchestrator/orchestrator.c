@@ -1,13 +1,19 @@
+#include "esp_err.h"
 #include "esp_timer.h"
 #include "esp_event.h"
+#include "json_log_fields.h"
 #include "mqtt_client.h"
 #include "freertos/FreeRTOS.h"
 #include "clock_sync.h"
 #include "orchestrator.h"
+#include "log_mqtt_channel.h"
+#include "json_serializer.h"
 #include "include/orchestrator_fsm.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "message_types.h"
+#include "nvm_service.h"
+#include <stddef.h>
 #include <stdint.h>
 
 #define CYCLE_INTERVAL_US ((int64_t) 2 * 60 * 1000000) 
@@ -106,7 +112,48 @@ static void orchestrator_state_handler(states_t current_state)
 {
     switch (current_state) {
         case LINK_NOTIFY:{
-            // Falta rotina
+            esp_err_t esp_ret;
+            js_log_t log = {0};
+
+            log.log_code = LOG_LINK_RESTORED;
+            
+            /* To-Do: Fazer o preenchimento dos outros campos fora de log.data */
+
+            if (link_notify.b_instant_link_up_trusted) {
+                log.data.link_restored.instant_up = link_notify.instant_link_up;
+                log.data.link_restored.up_available = true;
+            } else {
+                log.data.link_restored.instant_up = 0;
+                log.data.link_restored.up_available = false;
+            }
+
+            if (link_notify.b_instant_link_down_trusted) {
+                log.data.link_restored.instant_down = link_notify.instant_link_down;
+                log.data.link_restored.down_available = true;
+            } else {
+                log.data.link_restored.instant_down = 0;
+                log.data.link_restored.down_available = false;
+            }
+
+            char payload[JS_LOG_BUF_SIZE] = {0};
+            size_t payload_written_size = 0;
+
+            esp_ret = js_log_serialize(&log, payload, sizeof(payload), &payload_written_size);
+            if (esp_ret != ESP_OK) {
+                orchestrator_current_conditions.link_restored_pending = false;
+                break;
+            }
+
+            bool b_log_channel_available = log_mqtt_channel_available();
+
+            if (b_log_channel_available) {
+                log_mqtt_channel_result_t send_ret = log_mqtt_channel_send(payload, payload_written_size);
+
+                if (send_ret != LOG_OK) { nvm_save_log(payload, payload_written_size); }
+            } else {
+                nvm_save_log(payload, payload_written_size);
+            }
+
             orchestrator_current_conditions.link_restored_pending = false;
             break;
         }
