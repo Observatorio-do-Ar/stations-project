@@ -51,4 +51,23 @@ esp_err_t wifi_sta_stop(void);
     - Outros: os mesmos erros das chamadas de init e stop
 */
 esp_err_t wifi_sta_reconnect(void);
+
+/**
+* @brief Retorna o MAC da interface station
+*
+* @return
+*   - ESP_OK
+*   - ESP_ERR_INVALID_ARG   
+*/
+esp_err_t wifi_sta_get_mac(uint8_t mac_out[6]);
+
+/**
+* @brief Retorna o RSSI
+*
+* @return
+*   - ESP_OK
+*   - ESP_ERR_INVALID_ARG   
+*   - ESP_ERR_INVALID_STATE   
+*/
+esp_err_t wifi_sta_get_rssi(int *rssi);
 #endif //WIFI_STATION_H

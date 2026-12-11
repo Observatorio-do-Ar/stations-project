@@ -1,6 +1,7 @@
 #include "esp_err.h"
 #include "esp_event.h"
 #include "esp_event_base.h"
+#include "esp_mac.h"
 #include "esp_log.h"
 #include "esp_log_level.h"
 #include "esp_netif.h"
@@ -654,4 +655,27 @@ esp_err_t wifi_sta_reconnect(void){
     }
 
     return ESP_OK;
+}
+
+esp_err_t wifi_sta_get_mac(uint8_t mac_out[6])
+{
+    if (mac_out == NULL) return ESP_ERR_INVALID_ARG;
+    esp_err_t esp_ret = esp_read_mac(mac_out, ESP_MAC_WIFI_STA);
+
+    if (esp_ret != ESP_OK) {
+        memset(mac_out, 0, 6);
+    }
+
+    return esp_ret;
+}
+
+esp_err_t wifi_sta_get_rssi(int *rssi)
+{
+    if (rssi == NULL) return ESP_ERR_INVALID_ARG;
+
+    esp_err_t esp_ret = esp_wifi_sta_get_rssi(rssi);
+    if (esp_ret != ESP_OK) {
+        *rssi = 0;
+    }
+    return esp_ret;
 }
