@@ -28,6 +28,8 @@
 
 #define CYCLE_INTERVAL_US ((int64_t) 2 * 60 * 1000000) 
 
+static const char *tag = "orchestrator";
+
 static orchestrator_fsm_conditions_t orchestrator_current_conditions = {0};
 static const size_t orchestrator_queue_size = 10;
 static QueueHandle_t orchestrator_queue = NULL;
@@ -125,11 +127,18 @@ static void orchestrator_state_handler(states_t current_state)
     switch (current_state) {
         case LINK_NOTIFY:{
             esp_err_t esp_ret;
-            js_log_t log = {0};
-
-            log.log_code = LOG_LINK_RESTORED;
             
-            /* To-Do: Fazer o preenchimento dos outros campos fora de log.data */
+            int rssi; bool rssi_present = false;
+            esp_ret = wifi_sta_get_rssi(&rssi);
+            if (esp_ret == ESP_OK) { rssi_present = true ;}
+            
+            js_log_t log = {0};
+            log.log_code = LOG_LINK_RESTORED;
+            log.fw_version = CONFIG_APP_PROJECT_VER;
+            log.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+            log.rssi_present = rssi_present;
+            log.rssi_dbm = (int16_t) rssi;
+            wifi_sta_get_mac(log.mac);
 
             if (link_notify.b_instant_link_up_trusted) {
                 log.data.link_restored.instant_up = link_notify.instant_link_up;
@@ -194,6 +203,8 @@ static void orchestrator_state_handler(states_t current_state)
 
 static void orchestrator_cycle_run(void)
 {
+    ESP_LOGI(tag, "******** CICLO DE MONITORAMENTO INICIADO ********");
+
     clock_sync_s cycle_clock_ref = {0};
     bool b_pm_sensor_read = false;
     bool b_temp_rh_sensor_read = false;
@@ -342,15 +353,27 @@ static void orchestrator_cycle_run(void)
 
 static void orchestrator_destine_critical_failure_log(int64_t timestamp, bool trusted)
 {
+    esp_err_t esp_ret;
+
+    int rssi; bool rssi_present = false;
+    esp_ret = wifi_sta_get_rssi(&rssi);
+    if (esp_ret == ESP_OK) { rssi_present = true ;}
+
     js_log_t cycle_fail_log = {0};
-    cycle_fail_log.log_code = LOG_CYCLE_CRITICAL_FAILURE;
-    /* To-Do: Preencher os outros campos fora de cycle_fail_log.data */
     cycle_fail_log.data.cycle_critical_failure.timestamp_s = timestamp;
+    cycle_fail_log.log_code = LOG_CYCLE_CRITICAL_FAILURE;
+    cycle_fail_log.fw_version = CONFIG_APP_PROJECT_VER;
+    cycle_fail_log.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    cycle_fail_log.rssi_present = rssi_present;
+    cycle_fail_log.rssi_dbm =(int16_t) rssi;
+    wifi_sta_get_mac(cycle_fail_log.mac);
+
+
 
     char payload[JS_LOG_BUF_SIZE] = {0};
     size_t payload_written_size = 0;
 
-    esp_err_t esp_ret = js_log_serialize(
+    esp_ret = js_log_serialize(
         &cycle_fail_log, 
         payload, 
         sizeof(payload), 
@@ -374,8 +397,9 @@ static void orchestrator_destine_critical_failure_log(int64_t timestamp, bool tr
 
 void orchestrator_task(void* pv_parameters)
 {
+    ESP_LOGI(tag, "******** TASK INICIADA ********");
     states_t current_state = IDLE;
-    int64_t monitoring_cycle_due_us = esp_timer_get_time();
+    int64_t monitoring_cycle_due_us = (int64_t) CONFIG_ORCHESTRATOR_FIRST_CYCLE_DELAY_MS * 1000;
     int64_t time_left_to_cycle_us = 0;
     message_data_t msg_recvd = {0};
     
@@ -480,35 +504,54 @@ static void orchestrator_link_event_handler(
     }
 } */
 
-void orchestrator_init(void)
+esp_err_t orchestrator_init(void)
 {
     orchestrator_queue = xQueueCreate(
         orchestrator_queue_size, 
         sizeof(message_data_t)
     );
-    // falta verificação
+    if (orchestrator_queue == NULL) {
+        ESP_LOGE(tag, "init: falha ao criar fila de mensagens");
+        return ESP_FAIL;
+    }
 
-    esp_event_handler_register(
+    esp_err_t esp_ret;
+
+    esp_ret = esp_event_handler_register(
         WIFI_EVENT,
         WIFI_EVENT_STA_DISCONNECTED,
         orchestrator_link_event_handler,
         NULL
     );
-    // falta verificação
-    esp_event_handler_register(
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(tag, "init: falha ao registrar evento");
+        return esp_ret;
+    }
+
+    esp_ret = esp_event_handler_register(
         IP_EVENT,
         IP_EVENT_STA_GOT_IP,
         orchestrator_link_event_handler,
         NULL
     );
-    // falta verificação
-    
-    /* Verificar o que fazer. O componente MQTT cria um evento loop privado
-    esp_event_handler_register(
-        MQTT_EVENTS, << Esse símbolo só é acessível dentro de mqtt_clients.c
-        MQTT_EVENT_CONNECTED,
-        orchestrator_channel_event_handler,
-        NULL
-    ); */
+    if (esp_ret != ESP_OK) {
+        ESP_LOGE(tag, "init: falha ao registrar evento");
+        return esp_ret;
+    }
 
+    return esp_ret;
+}
+
+esp_err_t orchestrator_start(void)
+{
+    BaseType_t task_created = xTaskCreate(
+        orchestrator_task, 
+        "Orchestrator_Task", 
+        8000, 
+        NULL, 
+        2, 
+        NULL
+    );
+
+    return task_created == pdPASS ? ESP_OK : ESP_FAIL;
 }
