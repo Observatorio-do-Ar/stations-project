@@ -8,6 +8,7 @@
 #include "freertos/event_groups.h"
 #include "sdkconfig.h"
 #include "sensor.h"
+#include <stdint.h>
 
 /***********************************************
 * Bits de Event Group
@@ -24,6 +25,7 @@ static const char *TAG = "camera_service";
 */
 static camera_config_t camera_config;
 static EventGroupHandle_t camera_events;
+static camera_service_state_t camera_state = CAMERA_SERVICE_ABSENT;
 
 /***********************************************
 * Definição de funções privada
@@ -99,6 +101,7 @@ esp_err_t camera_service_init(void)
         ESP_LOGE(TAG, "Erro na inicialização do driver da câmera");
         vEventGroupDelete(camera_events);
         camera_events = NULL;
+        camera_state = CAMERA_SERVICE_ERROR;
         return esp_ret;
     }
     
@@ -107,6 +110,7 @@ esp_err_t camera_service_init(void)
         ESP_LOGI(TAG, "Init: Espelhamento aplicado");
     }
 
+    camera_state = CAMERA_SERVICE_OK;
     xEventGroupSetBits(camera_events, CAMERA_INIT_BIT);
     return ESP_OK;
 }
@@ -183,6 +187,36 @@ const uint8_t *camera_service_frame_data(const camera_service_frame_t* frame){
     return pix_buf;
 
 } 
+
+camera_service_state_t camera_service_get_state(void) { return camera_state; }
+
+esp_err_t camera_service_get_config(uint16_t *width, uint16_t *height, uint8_t *jpeg_quality)
+{   
+    if (width == NULL || height == NULL || jpeg_quality == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (!camera_service_is_init()) {
+        *width = 0;
+        *height = 0;
+        *jpeg_quality = 0;
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    sensor_t *s = esp_camera_sensor_get();
+    if (s == NULL) {
+        *width = 0;
+        *height = 0;
+        *jpeg_quality = 0;
+        return ESP_ERR_CAMERA_NOT_DETECTED;
+    }
+    framesize_t frame_size = s->status.framesize;
+
+    *width = resolution[frame_size].width;
+    *height = resolution[frame_size].height;
+    *jpeg_quality = s->status.quality;
+    return ESP_OK;
+}
 
 bool camera_service_is_init(void){
     if (!camera_events) {

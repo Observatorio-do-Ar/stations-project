@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "camera_stream.c"
+    SRCS "main_app.c"
     INCLUDE_DIRS "."
     REQUIRES 
         wifi_station 
@@ -8,11 +8,11 @@ idf_component_register(
         esp_netif
         camera_service
         mqtt_service
-        camera_mqtt_channel
         i2c_bus
         sht30_component
+        d7_component
         esp_timer
         clock_sync
-        json_serializer
-        d7_component
+        orchestrator
+        camera_service
 )

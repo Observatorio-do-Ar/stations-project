@@ -1,0 +1,12 @@
+menu "Orchestrator configuration"
+
+    config ORCHESTRATOR_FIRST_CYCLE_DELAY_MS
+        int "Intervalo até o primeiro ciclo"
+        range 10000 60000
+        default 30000
+        help 
+            Alguns sensores utilizados no ciclo
+            de monitoramento podem requerer
+            um intervalo até que a sua leitura
+            estabilize
+endmenu
