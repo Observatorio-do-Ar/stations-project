@@ -16,6 +16,6 @@ idf_component_register(
         log_mqtt_channel
         json_serializer
         clock_sync
-        nvm_service
+        storage_service
         camera_service
 )

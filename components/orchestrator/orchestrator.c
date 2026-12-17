@@ -22,7 +22,7 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "message_types.h"
-#include "nvm_service.h"
+#include "storage_service.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -170,9 +170,9 @@ static void orchestrator_state_handler(states_t current_state)
             if (b_log_channel_available) {
                 log_mqtt_channel_result_t send_ret = log_mqtt_channel_send(payload, payload_written_size);
 
-                if (send_ret != LOG_OK) { nvm_save_log(payload, payload_written_size); }
+                if (send_ret != LOG_OK) { storage_service_save_log(payload, payload_written_size); }
             } else {
-                nvm_save_log(payload, payload_written_size);
+                storage_service_save_log(payload, payload_written_size);
             }
 
             orchestrator_current_conditions.link_restored_pending = false;
@@ -326,7 +326,7 @@ static void orchestrator_cycle_run(void)
     if (cycle_clock_ref.b_clock_trusted) {
         monitoring_mqtt_channel_result_t send_ret = monitoring_mqtt_channel_send(payload, payload_written_size);
         if (send_ret != MONITORING_OK) {
-            nvm_save_measuring(payload, payload_written_size);
+            storage_service_save_measuring(payload, payload_written_size);
         }
     }
 
@@ -387,10 +387,10 @@ static void orchestrator_destine_critical_failure_log(int64_t timestamp, bool tr
     bool b_log_channel_available = log_mqtt_channel_available();
     if (b_log_channel_available) {
         log_mqtt_channel_result_t send_ret = log_mqtt_channel_send(payload, payload_written_size);
-        if (send_ret != LOG_OK) { nvm_save_log(payload, payload_written_size); }
+        if (send_ret != LOG_OK) { storage_service_save_log(payload, payload_written_size); }
         return;
     } else {
-        nvm_save_log(payload, payload_written_size);
+        storage_service_save_log(payload, payload_written_size);
         return;
     }
 }
